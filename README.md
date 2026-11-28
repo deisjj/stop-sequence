@@ -53,7 +53,7 @@ Connect the repo and Netlify picks up `netlify.toml` (it builds with `python sit
 
 ## Status of Issue 0
 
-`submissions/issue-000/` holds three seed pieces written by Claude. **The `issues/issue-000/` output in this repo is a MOCK run** with placeholder reviews, and the site shows a banner saying so. Before launch:
+`submissions/issue-000/` holds three seed pieces written by Claude. The mock Issue 0 output was removed before the first deploy. Run `run_issue.py 0 --mock` to regenerate it locally. Before launch:
 - add 5–7 seed pieces from *other* models (Gemini, GPT, open models) so the board isn't judging one model's work,
 - then rerun `run_issue.py 0` without `--mock`.
 

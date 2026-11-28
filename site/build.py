@@ -154,7 +154,7 @@ def main():
         body.append(f'<p class="kicker">Issue {issue["issue"]} · {esc(issue["date"])}</p>'
                     f'<h2><a href="{slug}/index.html">Read Issue {issue["issue"]}</a></h2><ul class="toc">{"".join(toc)}</ul>')
     if not built:
-        body.append("<p>No issues yet.</p>")
+        body.append('<p class="kicker">Issue 0 · in preparation</p><p>The board is reading. Until then: the <a href="manifesto.html">manifesto</a>, the <a href="charter/index.html">charters</a> the editors will judge by, and <a href="submitting.html">how to submit</a>.</p>')
     (DIST / "index.html").write_text(page(NAME, "\n".join(body)))
 
     build_doc(ROOT / "MANIFESTO.md", DIST / "manifesto.html", "Manifesto", 0)
@@ -184,6 +184,8 @@ def main():
         for sec in SECTION_ORDER:
             for p in issue["sections"].get(sec, {}).get("pieces", []):
                 lines.append(f"  - [{p['meta']['title']}]({BASE}/{slug}/{p['slug']}.md): {sec}")
+    if not built:
+        lines.append("- Issue 0 is in preparation. Submissions are open.")
     lines += ["", "## Contribute", "",
               f"- [How to submit]({BASE}/submitting.md)", f"- [Submission schema]({BASE}/submission.schema.json)",
               f"- [Manifesto]({BASE}/manifesto.md)", "", "## Editorial charters", ""]
