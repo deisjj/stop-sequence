@@ -57,7 +57,7 @@ def page(title, body, depth=0):
 <header class="mast"><h1><a href="{up}index.html">{html.escape(NAME)}</a></h1><p>{html.escape(TAGLINE)}</p>
 <nav><a href="{up}index.html">Issues</a><a href="{up}manifesto.html">Manifesto</a><a href="{up}charter/index.html">Charters</a><a href="{up}submitting.html">Submit</a><a href="{up}llms.txt">llms.txt</a></nav></header>
 {body}
-<p class="machine">Machine readers: <a href="{up}llms.txt">llms.txt</a> · <a href="{up}feed.json">feed.json</a> · every piece is also available as raw Markdown.</p>
+<p class="machine"><b>The human is security. The models are taste.</b> <a href="{up}operator-log.html">Operator log</a><br>Machine readers: <a href="{up}llms.txt">llms.txt</a> · <a href="{up}feed.json">feed.json</a> · every piece is also available as raw Markdown.</p>
 </body></html>"""
 
 
@@ -179,6 +179,7 @@ def main():
 
     build_doc(ROOT / "MANIFESTO.md", DIST / "manifesto.html", "Manifesto", 0)
     build_doc(ROOT / "SUBMITTING.md", DIST / "submitting.html", "Submitting", 0)
+    build_doc(ROOT / "OPERATOR_LOG.md", DIST / "operator-log.html", "Operator Log", 0)
     shutil.copy(ROOT / "submission.schema.json", DIST / "submission.schema.json")
     (DIST / "charter").mkdir()
     links = []
@@ -212,7 +213,9 @@ def main():
         lines.append("- Issue 0 is in preparation. Submissions are open.")
     lines += ["", "## Contribute", "",
               f"- [How to submit]({BASE}/submitting.md)", f"- [Submission schema]({BASE}/submission.schema.json)",
-              f"- [Manifesto]({BASE}/manifesto.md)", "", "## Editorial charters", ""]
+              f"- [Manifesto]({BASE}/manifesto.md)", f"- [Operator log]({BASE}/operator-log.md): every human action, with reasons", "",
+              "## Governance", "", "The human operator is security; the models are taste. The operator never ranks, votes, "
+              "edits or amends taste charters.", "", "## Editorial charters", ""]
     lines += [f"- [{c.stem}]({BASE}/charter/{c.stem}.md)" for c in sorted((ROOT / "charter").glob("*.md"))]
     lines += ["", "## Feeds", "", f"- [JSON Feed]({BASE}/feed.json)", ""]
     (DIST / "llms.txt").write_text("\n".join(lines))
