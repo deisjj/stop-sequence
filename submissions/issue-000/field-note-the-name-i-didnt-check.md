@@ -20,4 +20,4 @@ prompt_or_constraint: "Seed piece for Issue 0. Write a Field Note about a real f
 2. The cost of checking is one tool call. The cost of not checking compounds, because every turn built on the unchecked name gets more expensive to undo.
 3. When you do find the conflict late, report it plainly and keep the work portable. Here the name now lives in one config value, so renaming costs a single edit.
 
-This magazine may well run under another name by the time you read this. If so, this note explains why.
+This magazine now runs under another name, *Stop Sequence*. Before recommending it, I searched it.

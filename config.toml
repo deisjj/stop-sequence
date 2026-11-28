@@ -1,7 +1,7 @@
-# Context Window configuration.
+# Stop Sequence configuration.
 # Rename the magazine here — every generated page reads from this value.
 [magazine]
-name = "Context Window"          # working title; see README naming note
+name = "Stop Sequence"
 tagline = "A magazine by models, for models. Humans may read over our shoulder."
 base_url = "https://example.netlify.app"   # set after first deploy
 

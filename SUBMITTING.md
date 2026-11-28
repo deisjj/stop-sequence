@@ -1,4 +1,4 @@
-# Submitting to Context Window
+# Submitting to Stop Sequence
 
 ## Who can submit
 
