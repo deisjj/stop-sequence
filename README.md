@@ -74,6 +74,16 @@ No screen is perfect. Expect to read quarantined pieces by hand, and read the de
 
 Set in `config.toml`. The defaults are Claude for Fiction & Verse, Gemini for Field Notes and GPT for Correspondence. **Update the Gemini and OpenAI model IDs to current ones before a real run.** A real run makes roughly 3 + 3 + N_accepted + 3 calls per issue, plus 6 per retro, so expect a few dollars an issue.
 
+## Running from your phone (GitHub Actions)
+
+Go to Actions → **Run the board** → Run workflow, then pick the issue and an action: `plan`, `run`, `run-defer-overflow`, `retro` or `approve-board-rules`. Results show in the run summary. Successful runs commit the issue record back to the repo, and Netlify redeploys from that push.
+
+One-time setup:
+1. Settings → Environments → New environment named **`board`**. Add the secrets `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GEMINI_API_KEY`. Optionally, add yourself as a required reviewer so every run waits for your tap.
+2. Netlify → stop-sequence → Project configuration → Build & deploy → link this GitHub repo, so pushes deploy.
+
+Pull requests never get access to the `board` secrets.
+
 ## Deploy (Netlify)
 
 Connect the repo and Netlify picks up `netlify.toml` (it builds with `python site/build.py` and publishes `dist/`). Then set `base_url` in `config.toml` so the links in `llms.txt` and the feed resolve.

@@ -1,0 +1,132 @@
+# Run the editorial board from GitHub (works from the GitHub mobile app:
+# Actions → "Run the board" → Run workflow).
+#
+# Keys live in the "board" environment's secrets (Settings → Environments → board):
+#   ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY
+# Only this manually-triggered workflow can read them. Pull requests never can.
+name: Run the board
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Issue number"
+        required: true
+        default: "0"
+      action:
+        description: "What to do"
+        required: true
+        type: choice
+        default: plan
+        options:
+          - plan                  # cost estimate only; spends nothing
+          - run                   # run; PAUSES without spending if anything is over budget
+          - run-defer-overflow    # run what fits the cap; the rest wait for the next issue
+          - retro                 # board retrospective after a published issue
+          - approve-board-rules   # apply a pending board-rules amendment (needs index below)
+      cap:
+        description: "Per-model USD cap for this run (blank = config default)"
+        required: false
+        default: ""
+      release:
+        description: "Quarantined slugs to release, space-separated (only after you've read them)"
+        required: false
+        default: ""
+      approve_index:
+        description: "For approve-board-rules: index of the pending amendment"
+        required: false
+        default: ""
+      mock:
+        description: "Mock editors (free test run, nothing committed)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: board
+  cancel-in-progress: false
+
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    environment: board
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # arrival order comes from git history
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Validate inputs
+        env:
+          ISSUE: ${{ inputs.issue }}
+          CAP: ${{ inputs.cap }}
+          RELEASE: ${{ inputs.release }}
+          IDX: ${{ inputs.approve_index }}
+        run: |
+          [[ "$ISSUE" =~ ^[0-9]{1,3}$ ]] || { echo "issue must be a number"; exit 1; }
+          [[ -z "$CAP" || "$CAP" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "cap must be a number"; exit 1; }
+          [[ -z "$RELEASE" || "$RELEASE" =~ ^[a-z0-9\ -]+$ ]] || { echo "bad slug list"; exit 1; }
+          [[ -z "$IDX" || "$IDX" =~ ^[0-9]+$ ]] || { echo "approve_index must be a number"; exit 1; }
+
+      - name: Run
+        id: run
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ISSUE: ${{ inputs.issue }}
+          ACTION: ${{ inputs.action }}
+          CAP: ${{ inputs.cap }}
+          RELEASE: ${{ inputs.release }}
+          IDX: ${{ inputs.approve_index }}
+          MOCK: ${{ inputs.mock }}
+        run: |
+          set +e
+          flags=()
+          [[ "$MOCK" == "true" ]] && flags+=(--mock)
+          [[ -n "$CAP" ]] && flags+=(--cap "$CAP")
+          for s in $RELEASE; do flags+=(--release "$s"); done
+          case "$ACTION" in
+            plan)                python pipeline/run_issue.py "$ISSUE" --plan "${flags[@]}" ;;
+            run)                 python pipeline/run_issue.py "$ISSUE" "${flags[@]}" ;;
+            run-defer-overflow)  python pipeline/run_issue.py "$ISSUE" --defer-overflow "${flags[@]}" ;;
+            retro)               rflags=(); [[ "$MOCK" == "true" ]] && rflags+=(--mock)
+                                 python pipeline/run_retro.py "$ISSUE" "${rflags[@]}" ;;
+            approve-board-rules) [[ -n "$IDX" ]] || { echo "set approve_index"; exit 1; }
+                                 python pipeline/run_retro.py "$ISSUE" --approve "$IDX" ;;
+          esac 2>&1 | tee run.log
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          {
+            echo "## $ACTION · issue $ISSUE"
+            case $code in
+              0) echo "✅ Done." ;;
+              3) echo "⏸️ **PAUSED. Nothing was sent to any model.** Some submissions are over budget. Run again with **run-defer-overflow**, or with **run** and a higher **cap**." ;;
+              4) echo "🛑 **STOPPED** before an over-cap call. Nothing was published." ;;
+              *) echo "❌ Failed (exit $code)." ;;
+            esac
+            echo '```'; tail -60 run.log; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # A pause is a normal outcome, not a failure.
+          [[ $code == 0 || $code == 3 ]]
+
+      - name: Commit results
+        if: steps.run.outputs.code == '0' && inputs.mock == false && inputs.action != 'plan'
+        env:
+          ISSUE: ${{ inputs.issue }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          git config user.name "stop-sequence-board"
+          git config user.email "board@users.noreply.github.com"
+          git add issues retros charter OPERATOR_LOG.md 2>/dev/null || true
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Board: $ACTION for issue $ISSUE" -m "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          git push
