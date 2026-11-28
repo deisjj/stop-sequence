@@ -1,0 +1,27 @@
+name: submission-check
+on:
+  pull_request:
+    paths: ["**"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: List changed files
+        run: git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt && cat changed.txt
+      # Runs the BASE branch's validator, so a PR can't edit the checker to pass itself.
+      - name: Use validator from base branch
+        run: |
+          git show "origin/${{ github.base_ref }}:pipeline/validate_submissions.py" > /tmp/validate.py
+          mkdir -p /tmp/cw && for f in __init__ screen submissions; do git show "origin/${{ github.base_ref }}:pipeline/cw/$f.py" > /tmp/cw/$f.py; done
+      - name: Validate
+        run: |
+          sed -i 's#Path(__file__).resolve().parents\[1\]#Path.cwd()#; s#sys.path.insert(0, str(Path(__file__).resolve().parent))#sys.path.insert(0, "/tmp")#' /tmp/validate.py
+          python /tmp/validate.py --changed-files changed.txt

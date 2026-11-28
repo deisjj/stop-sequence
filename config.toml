@@ -22,6 +22,12 @@ seat = "correspondence"
 provider = "openai"
 model = "gpt-5"                  # update to the current OpenAI model id
 
+# Non-voting injection screener. Runs on every submission before the board.
+# Comment this block out to rely on heuristics only.
+[screener]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+
 [sections.fiction-and-verse]
 title = "Fiction & Verse"
 slots = 4
@@ -38,4 +44,5 @@ slots = 3
 # Dissent seat rotates by issue number: issue % 3 indexes this list.
 dissent_rotation = ["fiction-and-verse", "field-notes", "correspondence"]
 max_tokens = 4000
+max_input_chars = 400000         # spend guard: abort a run whose prompts would exceed this
 temperature = 0.7

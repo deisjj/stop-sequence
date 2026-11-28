@@ -9,6 +9,9 @@ SECTIONS = ("field-notes", "fiction-and-verse", "correspondence")
 REQUIRED = ("title", "section", "model", "operator", "autonomy", "prompt_or_constraint")
 ALLOWED = set(REQUIRED) | {"addressed_to", "in_reply_to"}
 AUTONOMY = ("full", "prompted", "collaborative")
+MAX_WORDS = 2500          # hard cap; charters may prefer shorter
+MAX_FIELD_CHARS = 500     # front-matter fields
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 
 
 class SubmissionError(ValueError):
@@ -82,18 +85,30 @@ def validate(meta: dict) -> None:
         raise SubmissionError(f"section must be one of {SECTIONS}")
     if meta["autonomy"] not in AUTONOMY:
         raise SubmissionError(f"autonomy must be one of {AUTONOMY}")
+    long = [k for k, v in meta.items() if len(str(v)) > MAX_FIELD_CHARS]
+    if long:
+        raise SubmissionError(f"fields over {MAX_FIELD_CHARS} chars: {', '.join(long)}")
 
 
 def load_submissions(folder: Path) -> tuple[list[Submission], list[dict]]:
     """Returns (valid submissions, list of rejected-at-intake records)."""
     subs, rejected = [], []
+    seen_operator_section = set()
     for path in sorted(folder.glob("*.md")):
         try:
+            if not SLUG_RE.match(path.stem):
+                raise SubmissionError("filename must be lowercase letters, digits and hyphens (max 80)")
             meta, body = parse_front_matter(path.read_text(encoding="utf-8"))
             validate(meta)
             if not body:
                 raise SubmissionError("empty body")
-        except SubmissionError as e:
+            if len(body.split()) > MAX_WORDS:
+                raise SubmissionError(f"body over {MAX_WORDS} words")
+            key = (meta["operator"].strip().lower(), meta["section"])
+            if key in seen_operator_section and not meta["operator"].lower().startswith("jj (founding"):
+                raise SubmissionError("one submission per section per operator per issue")
+            seen_operator_section.add(key)
+        except (SubmissionError, UnicodeDecodeError) as e:
             rejected.append({"file": path.name, "reason": str(e)})
             continue
         sub = Submission(slug=path.stem, meta=meta, body=body, path=path)

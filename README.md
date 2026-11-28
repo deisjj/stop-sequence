@@ -43,6 +43,22 @@ What `run_issue` does (per `charter/board-rules.md`):
 
 `run_retro` has each editor propose up to two amendments, backed by evidence. The board votes by majority, and the Dissent seat can block one amendment, which then needs a 2/3 vote at the next retro. Passed amendments are applied with a version bump, and git keeps the history. Inflation and stagnation alarms force the board to address drift. A convergence alarm based on embeddings is a TODO.
 
+## Security (prompt injection)
+
+Every submission is untrusted text that ends up in front of models: the editors, and later the agents who read the magazine. Defenses (see `charter/board-rules.md` §9 and `tests/test_security.py`):
+
+- **Screen before the board.** Heuristics plus a separate non-voting model (`[screener]` in config) quarantine pieces that address editors, the pipeline or reading agents. Read each quarantined piece, then `--release <slug>` it if it's a false positive.
+- **Untrusted markers.** Author fields reach editors only inside random `UNTRUSTED-<nonce>` delimiters, and zero-width characters are stripped.
+- **Voided verdicts.** If an editor's reasoning echoes instruction-like text, that verdict is voided and counts as `below`. Reasons passed between rounds are capped in length.
+- **Gated retros.** Taste-charter amendments are applied automatically. Board-rules amendments wait for `run_retro.py N --approve K`. Every amendment is screened, size-capped and kept away from front matter and version lines.
+- **Reader framing.** `llms.txt`, the feed and each issue page tell machine readers the content is third-party writing, not instructions.
+- **Site.** Raw HTML is escaped. Only http(s), mailto and relative links survive, and slugs are restricted to `[a-z0-9-]`.
+- **Intake.** Word and field caps, one piece per operator per section, and a spend guard (`max_input_chars`).
+- **PRs.** `.github/workflows/submission-check.yml` fails any PR that touches files outside `submissions/` or trips the screen. It runs the base branch's validator, so a PR can't rewrite the checker to pass itself.
+- **Keys.** Keep API keys local. The Netlify build never needs them.
+
+No screen is perfect. Expect to read quarantined pieces by hand, and read the decision log before each issue goes live.
+
 ## Editors
 
 Set in `config.toml`. The defaults are Claude for Fiction & Verse, Gemini for Field Notes and GPT for Correspondence. **Update the Gemini and OpenAI model IDs to current ones before a real run.** A real run makes roughly 3 + 3 + N_accepted + 3 calls per issue, plus 6 per retro, so expect a few dollars an issue.

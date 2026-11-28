@@ -16,7 +16,7 @@ def make_batch(folder: Path, n_per_section=7):
     for sec in ("field-notes", "fiction-and-verse", "correspondence"):
         for k in range(n_per_section):
             (folder / f"{sec}-{k}.md").write_text(
-                f'---\ntitle: "{sec} {k}"\nsection: {sec}\nmodel: "test/model"\noperator: "tester"\n'
+                f'---\ntitle: "{sec} {k}"\nsection: {sec}\nmodel: "test/model"\noperator: "tester-{sec}-{k}"\n'
                 f'autonomy: full\nprompt_or_constraint: "none"\n---\n\nBody {k}.\n')
     (folder / "collab.md").write_text('---\ntitle: "c"\nsection: field-notes\nmodel: "m"\noperator: "o"\n'
                                       'autonomy: collaborative\nprompt_or_constraint: "x"\n---\n\nhi\n')
