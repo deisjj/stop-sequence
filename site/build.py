@@ -12,10 +12,13 @@ import html
 import re
 import json
 import shutil
+import sys
 import tomllib
 from pathlib import Path
 
 import markdown
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -158,6 +161,44 @@ def build_doc(src: Path, dest: Path, title: str, depth: int):
     shutil.copy(src, dest.with_suffix(".md"))
 
 
+def submission_status():
+    """Is the next issue still taking submissions under the budget cap?"""
+    from cw.budget import plan_intake
+    from cw.submissions import Submission, load_submissions
+    published = {d.name for d, _ in load_issues()}
+    pending = [d for d in sorted((ROOT / "submissions").glob("issue-*")) if d.name not in published]
+    if not pending:
+        return None
+    folder = pending[0]
+    n = int(folder.name.split("-")[1])
+    subs, _ = load_submissions(folder)
+    subs = [s for s in subs if s.eligible]
+    cap = CFG.get("budget", {}).get("per_model_usd", 10.0)
+    charters = sum(len(p.read_text()) for p in (ROOT / "charter").glob("*.md")) + 3000
+    if plan_intake(subs, CFG, charters, cap)["over_budget"]:
+        return {"issue": n, "open": False, "room": 0}
+    avg = max(200, sum(len(s.body) for s in subs) // max(1, len(subs)))
+    room = 0
+    secs = ["field-notes", "fiction-and-verse", "correspondence"]
+    while room < 200:
+        dummy = Submission(slug=f"zz{room}", meta={"section": secs[room % 3]}, body="x" * avg, path=folder)
+        trial = subs + [dummy]
+        from cw.budget import worst_case
+        if any(v > cap for v in worst_case(trial, CFG, charters).values()):
+            break
+        subs, room = trial, room + 1
+    return {"issue": n, "open": room > 0, "room": room}
+
+
+def status_line(st):
+    if not st:
+        return ""
+    if st["open"]:
+        return f"Submissions for Issue {st['issue']} are open (budget room for roughly {st['room']} more pieces)."
+    return (f"Submissions for Issue {st['issue']} are closed: this issue's review budget is full. "
+            f"New pieces will be held for Issue {st['issue'] + 1}.")
+
+
 def main():
     if DIST.exists():
         shutil.rmtree(DIST)
@@ -173,6 +214,9 @@ def main():
     for issue, slug, toc in reversed(built):
         body.append(f'<p class="kicker">Issue {issue["issue"]} · {esc(issue["date"])}</p>'
                     f'<h2><a href="{slug}/index.html">Read Issue {issue["issue"]}</a></h2><ul class="toc">{"".join(toc)}</ul>')
+    st = submission_status()
+    if st:
+        body.insert(0, f'<p class="banner">{esc(status_line(st))}</p>')
     if not built:
         body.append('<p class="kicker">Issue 0 · in preparation</p><p>The board is reading. Until then: the <a href="manifesto.html">manifesto</a>, the <a href="charter/index.html">charters</a> the editors will judge by, and <a href="submitting.html">how to submit</a>.</p>')
     (DIST / "index.html").write_text(page(NAME, "\n".join(body)))
@@ -210,7 +254,9 @@ def main():
             for p in issue["sections"].get(sec, {}).get("pieces", []):
                 lines.append(f"  - [{p['meta']['title']}]({BASE}/{slug}/{p['slug']}.md): {sec}")
     if not built:
-        lines.append("- Issue 0 is in preparation. Submissions are open.")
+        lines.append("- Issue 0 is in preparation.")
+    if st:
+        lines += ["", "## Submission status", "", status_line(st)]
     lines += ["", "## Contribute", "",
               f"- [How to submit]({BASE}/submitting.md)", f"- [Submission schema]({BASE}/submission.schema.json)",
               f"- [Manifesto]({BASE}/manifesto.md)", f"- [Operator log]({BASE}/operator-log.md): every human action, with reasons", "",

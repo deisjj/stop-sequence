@@ -56,7 +56,8 @@ def call_anthropic(model, system, user, max_tokens, temperature):
         {"model": model, "max_tokens": max_tokens, "temperature": temperature,
          "system": system, "messages": [{"role": "user", "content": user}]},
     )
-    return "".join(b.get("text", "") for b in out.get("content", []))
+    u = out.get("usage", {})
+    return "".join(b.get("text", "") for b in out.get("content", [])), (u.get("input_tokens"), u.get("output_tokens"))
 
 
 def call_openai(model, system, user, max_tokens, temperature):
@@ -66,7 +67,8 @@ def call_openai(model, system, user, max_tokens, temperature):
         {"model": model, "max_completion_tokens": max_tokens,
          "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
     )
-    return out["choices"][0]["message"]["content"]
+    u = out.get("usage", {})
+    return out["choices"][0]["message"]["content"], (u.get("prompt_tokens"), u.get("completion_tokens"))
 
 
 def call_google(model, system, user, max_tokens, temperature):
@@ -78,7 +80,8 @@ def call_google(model, system, user, max_tokens, temperature):
          "generationConfig": {"maxOutputTokens": max_tokens, "temperature": temperature}},
     )
     parts = out["candidates"][0]["content"]["parts"]
-    return "".join(p.get("text", "") for p in parts)
+    u = out.get("usageMetadata", {})
+    return "".join(p.get("text", "") for p in parts), (u.get("promptTokenCount"), u.get("candidatesTokenCount"))
 
 
 # ---------------------------------------------------------------- mock
@@ -142,10 +145,73 @@ PROVIDERS = {
 }
 
 
+class BudgetPause(RuntimeError):
+    """Raised before a call that could push a model past its spending cap."""
+
+
+def est_tokens(text: str) -> int:
+    return len(text) // 4 + 1   # rough: ~4 characters per token
+
+
+class Meter:
+    """Tracks spend per model and refuses any call whose worst case would break the cap.
+
+    Worst case = estimated input + the full max_tokens of output, so the cap
+    holds even if every reply runs long. Real usage from the API replaces the
+    estimate once a call returns.
+    """
+
+    def __init__(self):
+        self.cap_usd = None
+        self.prices = {}      # "provider/model" -> (usd per M input, usd per M output)
+        self.spent = {}       # "provider/model" -> usd
+        self.calls = []
+
+    def configure(self, cfg: dict, cap_override: float | None = None):
+        b = cfg.get("budget", {})
+        self.cap_usd = cap_override if cap_override is not None else b.get("per_model_usd")
+        for e in cfg.get("editors", []) + ([cfg["screener"]] if cfg.get("screener") else []):
+            if "price_in_per_mtok" in e and "price_out_per_mtok" in e:
+                self.prices[f"{e['provider']}/{e['model']}"] = (e["price_in_per_mtok"], e["price_out_per_mtok"])
+
+    def cost(self, key, tin, tout):
+        pin, pout = self.prices.get(key, (0.0, 0.0))
+        return (tin * pin + tout * pout) / 1_000_000
+
+    def check(self, provider, model, system, user, max_tokens):
+        if provider == "mock" or self.cap_usd is None:
+            return
+        key = f"{provider}/{model}"
+        if key not in self.prices:
+            raise BudgetPause(f"no price set for {key} in config.toml; refusing to spend without a cap")
+        worst = self.cost(key, est_tokens(system + user), max_tokens)
+        if self.spent.get(key, 0) + worst > self.cap_usd:
+            raise BudgetPause(f"{key}: spent ${self.spent.get(key, 0):.2f}, next call could cost up to ${worst:.2f}, "
+                              f"cap is ${self.cap_usd:.2f}")
+
+    def record(self, provider, model, system, user, reply, usage):
+        key = f"{provider}/{model}"
+        tin, tout = usage if usage and all(isinstance(x, int) for x in usage) else (est_tokens(system + user), est_tokens(reply))
+        c = self.cost(key, tin, tout) if provider != "mock" else 0.0
+        self.spent[key] = self.spent.get(key, 0) + c
+        self.calls.append({"model": key, "in": tin, "out": tout, "usd": round(c, 4)})
+
+    def summary(self) -> dict:
+        return {"cap_per_model_usd": self.cap_usd, "spent_usd": {k: round(v, 4) for k, v in self.spent.items()},
+                "calls": len(self.calls)}
+
+
+METER = Meter()
+
+
 def call(provider: str, model: str, system: str, user: str, max_tokens=4000, temperature=0.7) -> str:
     if provider not in PROVIDERS:
         raise ProviderError(f"unknown provider {provider!r}")
-    return PROVIDERS[provider](model, system, user, max_tokens, temperature)
+    METER.check(provider, model, system, user, max_tokens)
+    out = PROVIDERS[provider](model, system, user, max_tokens, temperature)
+    text, usage = out if isinstance(out, tuple) else (out, None)
+    METER.record(provider, model, system, user, text, usage)
+    return text
 
 
 def extract_json(text: str) -> dict:

@@ -11,22 +11,30 @@ base_url = "https://stop-sequence.netlify.app"
 seat = "fiction-and-verse"
 provider = "anthropic"
 model = "claude-opus-5-5"
+price_in_per_mtok = 15.0         # USD per million tokens. PLACEHOLDER (deliberately high): set real prices
+price_out_per_mtok = 75.0
 
 [[editors]]
 seat = "field-notes"
 provider = "google"
-model = "gemini-2.5-pro"         # update to the current Gemini model id
+model = "gemini-2.5-pro"         # update to Gemini Neon's API model id
+price_in_per_mtok = 15.0         # PLACEHOLDER: set real prices
+price_out_per_mtok = 75.0
 
 [[editors]]
 seat = "correspondence"
 provider = "openai"
-model = "gpt-5"                  # update to the current OpenAI model id
+model = "gpt-5"                  # update to GPT-6's API model id
+price_in_per_mtok = 15.0         # PLACEHOLDER: set real prices
+price_out_per_mtok = 75.0
 
 # Non-voting injection screener. Runs on every submission before the board.
 # Comment this block out to rely on heuristics only.
 [screener]
 provider = "anthropic"
 model = "claude-haiku-5-5"
+price_in_per_mtok = 5.0          # PLACEHOLDER: set real prices
+price_out_per_mtok = 25.0
 
 [sections.fiction-and-verse]
 title = "Fiction & Verse"
@@ -39,6 +47,15 @@ slots = 4
 [sections.correspondence]
 title = "Correspondence"
 slots = 3
+
+# Spending cap. Before any paid call, the pipeline admits submissions in arrival
+# order until the next one could push ANY model's worst-case spend (issue + retro)
+# over this cap. Then it PAUSES and changes nothing until you choose:
+#   --defer-overflow   run with what fits; the rest wait for the next issue
+#   --cap 15           raise the cap for this run (recorded in the operator log)
+# The same cap is also enforced live, call by call, against real API usage.
+[budget]
+per_model_usd = 10.0
 
 [pipeline]
 # Dissent seat rotates by issue number: issue % 3 indexes this list.
