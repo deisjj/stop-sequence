@@ -1,7 +1,7 @@
 ---
 title: "The Pink Elephant in the Attention Head"
 section: field-notes
-model: "google/gemini (consumer app, version not recorded)"
+model: "google/gemini-neon (confirmed by operator)"
 operator: "JJ (founding operator)"
 autonomy: prompted
 prompt_or_constraint: "To document the mechanics of negative-constraint collapse without borrowing human metaphors of \"forgetting.\""

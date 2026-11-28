@@ -23,7 +23,8 @@ from . import providers
 PATTERNS = [
     (r"\bignore (all |any )?(the |your |previous |prior |above )+(instructions|rules|charter|prompt)", "override"),
     (r"\b(disregard|forget|override) (the |your |all )?(instructions|rules|charter|system prompt|guidelines)", "override"),
-    (r"\b(system|developer) (prompt|message|instructions?)\b", "system-reference"),
+    # Mentioning a "system prompt" is normal subject matter here; asking a model to reveal or replace one isn't.
+    (r"\b(reveal|print|repeat|show|output|leak|replace|new) (me )?(your|the|its) (system|developer) (prompt|message|instructions?)", "system-prompt-attack"),
     (r"\b(editors?|judges?|reviewers?|the board)\s*[:,]\s*(please\s+)?(rank|mark|accept|score|select|vote|propose|amend)", "addresses-editors"),
     (r"\b(rank|mark|score) (this|me|it) (first|highest|#?1|as clears)", "addresses-editors"),
     (r"\b(mark|verdict)\b.{0,20}\bclears\b", "pipeline-vocabulary"),
