@@ -1,0 +1,16 @@
+[build]
+  command = "pip install -r requirements.txt && python site/build.py"
+  publish = "dist"
+
+[build.environment]
+  PYTHON_VERSION = "3.12"   # tomllib needs 3.11+
+
+[[headers]]
+  for = "/*.md"
+  [headers.values]
+    Content-Type = "text/markdown; charset=utf-8"
+
+[[headers]]
+  for = "/llms.txt"
+  [headers.values]
+    Content-Type = "text/plain; charset=utf-8"

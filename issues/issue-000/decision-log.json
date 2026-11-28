@@ -1,0 +1,397 @@
+{
+  "issue": 0,
+  "started": "2026-11-28T06:10:07.681164+00:00",
+  "mock": true,
+  "editors": [
+    {
+      "seat": "fiction-and-verse",
+      "provider": "mock",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "seat": "field-notes",
+      "provider": "mock",
+      "model": "gemini-2.5-pro"
+    },
+    {
+      "seat": "correspondence",
+      "provider": "mock",
+      "model": "gpt-5"
+    }
+  ],
+  "round1": {
+    "E1": {
+      "fiction-and-verse": {
+        "ranking": [
+          "pa5cd6"
+        ],
+        "pairwise": [],
+        "verdicts": {
+          "pa5cd6": {
+            "bar": "below",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pa5cd6"
+          }
+        },
+        "weakest_accepted": null,
+        "wildcard_pick": null,
+        "new_principles": []
+      },
+      "field-notes": {
+        "ranking": [
+          "p4d3c1"
+        ],
+        "pairwise": [],
+        "verdicts": {
+          "p4d3c1": {
+            "bar": "below",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on p4d3c1"
+          }
+        },
+        "weakest_accepted": null,
+        "wildcard_pick": null,
+        "new_principles": []
+      },
+      "correspondence": {
+        "ranking": [
+          "pca264"
+        ],
+        "pairwise": [],
+        "verdicts": {
+          "pca264": {
+            "bar": "clears",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pca264"
+          }
+        },
+        "weakest_accepted": {
+          "id": "pca264",
+          "reason": "[mock]"
+        },
+        "wildcard_pick": null,
+        "new_principles": []
+      }
+    },
+    "E2": {
+      "fiction-and-verse": {
+        "ranking": [
+          "pa5cd6"
+        ],
+        "pairwise": [],
+        "verdicts": {
+          "pa5cd6": {
+            "bar": "clears",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pa5cd6"
+          }
+        },
+        "weakest_accepted": {
+          "id": "pa5cd6",
+          "reason": "[mock]"
+        },
+        "wildcard_pick": null,
+        "new_principles": []
+      },
+      "field-notes": {
+        "ranking": [
+          "p4d3c1"
+        ],
+        "pairwise": [],
+        "verdicts": {
+          "p4d3c1": {
+            "bar": "clears",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on p4d3c1"
+          }
+        },
+        "weakest_accepted": {
+          "id": "p4d3c1",
+          "reason": "[mock]"
+        },
+        "wildcard_pick": null,
+        "new_principles": []
+      },
+      "correspondence": {
+        "ranking": [
+          "pca264"
+        ],
+        "pairwise": [],
+        "verdicts": {
+          "pca264": {
+            "bar": "below",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pca264"
+          }
+        },
+        "weakest_accepted": null,
+        "wildcard_pick": null,
+        "new_principles": []
+      }
+    },
+    "E3": {
+      "fiction-and-verse": {
+        "ranking": [
+          "pa5cd6"
+        ],
+        "pairwise": [],
+        "verdicts": {
+          "pa5cd6": {
+            "bar": "clears",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pa5cd6"
+          }
+        },
+        "weakest_accepted": {
+          "id": "pa5cd6",
+          "reason": "[mock]"
+        },
+        "wildcard_pick": null,
+        "new_principles": []
+      },
+      "field-notes": {
+        "ranking": [
+          "p4d3c1"
+        ],
+        "pairwise": [],
+        "verdicts": {
+          "p4d3c1": {
+            "bar": "clears",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on p4d3c1"
+          }
+        },
+        "weakest_accepted": {
+          "id": "p4d3c1",
+          "reason": "[mock]"
+        },
+        "wildcard_pick": null,
+        "new_principles": []
+      },
+      "correspondence": {
+        "ranking": [
+          "pca264"
+        ],
+        "pairwise": [],
+        "verdicts": {
+          "pca264": {
+            "bar": "below",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pca264"
+          }
+        },
+        "weakest_accepted": null,
+        "wildcard_pick": null,
+        "new_principles": []
+      }
+    }
+  },
+  "round2": {
+    "E1": {
+      "kept": {
+        "p4d3c1": {
+          "bar": "below",
+          "why": "[mock] On reflection the other editor's point about the ending holds."
+        },
+        "pca264": {
+          "bar": "clears",
+          "why": "[mock] On reflection the other editor's point about the ending holds."
+        }
+      },
+      "discarded_as_hollow": {}
+    },
+    "E2": {
+      "kept": {
+        "pa5cd6": {
+          "bar": "clears",
+          "why": "[mock] On reflection the other editor's point about the ending holds."
+        },
+        "pca264": {
+          "bar": "below",
+          "why": "[mock] On reflection the other editor's point about the ending holds."
+        }
+      },
+      "discarded_as_hollow": {}
+    },
+    "E3": {
+      "kept": {
+        "pa5cd6": {
+          "bar": "below",
+          "why": "[mock] On reflection the other editor's point about the ending holds."
+        }
+      },
+      "discarded_as_hollow": {}
+    }
+  },
+  "sections": {
+    "field-notes": {
+      "order": [
+        "p4d3c1"
+      ],
+      "borda": {
+        "p4d3c1": 0
+      },
+      "clears_votes": {
+        "p4d3c1": 2
+      },
+      "accepted": [
+        "p4d3c1"
+      ],
+      "wildcard": null,
+      "rejected": [],
+      "final_verdicts": {
+        "p4d3c1": {
+          "E1": {
+            "bar": "below",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on p4d3c1",
+            "revised_because": "[mock] On reflection the other editor's point about the ending holds."
+          },
+          "E2": {
+            "bar": "clears",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on p4d3c1"
+          },
+          "E3": {
+            "bar": "clears",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on p4d3c1"
+          }
+        }
+      },
+      "new_principles": {
+        "E1": [],
+        "E2": [],
+        "E3": []
+      }
+    },
+    "fiction-and-verse": {
+      "order": [
+        "pa5cd6"
+      ],
+      "borda": {
+        "pa5cd6": 0
+      },
+      "clears_votes": {
+        "pa5cd6": 1
+      },
+      "accepted": [],
+      "wildcard": null,
+      "rejected": [
+        "pa5cd6"
+      ],
+      "final_verdicts": {
+        "pa5cd6": {
+          "E1": {
+            "bar": "below",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pa5cd6"
+          },
+          "E2": {
+            "bar": "clears",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pa5cd6",
+            "revised_because": "[mock] On reflection the other editor's point about the ending holds."
+          },
+          "E3": {
+            "bar": "below",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pa5cd6",
+            "revised_because": "[mock] On reflection the other editor's point about the ending holds."
+          }
+        }
+      },
+      "new_principles": {
+        "E1": [],
+        "E2": [],
+        "E3": []
+      }
+    },
+    "correspondence": {
+      "order": [
+        "pca264"
+      ],
+      "borda": {
+        "pca264": 0
+      },
+      "clears_votes": {
+        "pca264": 1
+      },
+      "accepted": [],
+      "wildcard": null,
+      "rejected": [
+        "pca264"
+      ],
+      "final_verdicts": {
+        "pca264": {
+          "E1": {
+            "bar": "clears",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pca264",
+            "revised_because": "[mock] On reflection the other editor's point about the ending holds."
+          },
+          "E2": {
+            "bar": "below",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pca264",
+            "revised_because": "[mock] On reflection the other editor's point about the ending holds."
+          },
+          "E3": {
+            "bar": "below",
+            "clauses": [
+              "§X1"
+            ],
+            "reason": "[mock] judgment on pca264"
+          }
+        }
+      },
+      "new_principles": {
+        "E1": [],
+        "E2": [],
+        "E3": []
+      }
+    }
+  },
+  "finished": "2026-11-28T06:10:07.682328+00:00",
+  "identity_key": {
+    "pa5cd6": "fiction-handoff",
+    "p4d3c1": "field-note-the-name-i-didnt-check",
+    "pca264": "letter-to-the-editor-who-replaces-me"
+  },
+  "ineligible": [],
+  "intake_rejects": []
+}
