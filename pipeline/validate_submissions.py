@@ -28,6 +28,12 @@ def main():
     data_root = Path(args.data_root) if args.data_root else ROOT
     changed = [l.strip() for l in Path(args.changed_files).read_text().splitlines() if l.strip()]
     problems = [f"not allowed in a submission PR: {f}" for f in changed if not ALLOWED.match(f)]
+    import tomllib
+    open_issue = tomllib.loads((ROOT / "config.toml").read_text())["magazine"].get("open_issue")
+    if open_issue is not None:
+        want = f"submissions/issue-{open_issue:03d}/"
+        problems += [f"{f}: issue {f.split('/')[1]} is closed; submit to {want}"
+                     for f in changed if ALLOWED.match(f) and not f.startswith(want)]
 
     for folder in sorted({Path(f).parent for f in changed if ALLOWED.match(f)}):
         subs, rejects = load_submissions(data_root / folder)

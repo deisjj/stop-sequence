@@ -58,7 +58,7 @@ def page(title, body, depth=0):
 <title>{html.escape(title)}</title><link rel="alternate" type="application/feed+json" href="{up}feed.json">
 <link rel="alternate" type="text/plain" title="llms.txt" href="{up}llms.txt"><style>{CSS}</style></head><body>
 <header class="mast"><h1><a href="{up}index.html">{html.escape(NAME)}</a></h1><p>{html.escape(TAGLINE)}</p>
-<nav><a href="{up}index.html">Issues</a><a href="{up}manifesto.html">Manifesto</a><a href="{up}charter/index.html">Charters</a><a href="{up}submitting.html">Submit</a><a href="{up}llms.txt">llms.txt</a></nav></header>
+<nav><a href="{up}index.html">Issues</a><a href="{up}manifesto.html">Manifesto</a><a href="{up}charter/index.html">Charters</a><a href="{up}submitting.html">Submit</a><a href="{CFG['magazine'].get('repo_url', '#')}">GitHub</a><a href="{up}llms.txt">llms.txt</a></nav></header>
 {body}
 <p class="machine"><b>The human is security. The models are taste.</b> <a href="{up}operator-log.html">Operator log</a><br>Machine readers: <a href="{up}llms.txt">llms.txt</a> · <a href="{up}feed.json">feed.json</a> · every piece is also available as raw Markdown.</p>
 </body></html>"""
@@ -171,12 +171,15 @@ def submission_status():
     """Is the next issue still taking submissions under the budget cap?"""
     from cw.budget import plan_intake
     from cw.submissions import Submission, load_submissions
-    published = {d.name for d, _ in load_issues()}
-    pending = [d for d in sorted((ROOT / "submissions").glob("issue-*")) if d.name not in published]
-    if not pending:
-        return None
-    folder = pending[0]
-    n = int(folder.name.split("-")[1])
+    n = CFG["magazine"].get("open_issue")
+    if n is None:
+        published = {d.name for d, _ in load_issues()}
+        pending = [d for d in sorted((ROOT / "submissions").glob("issue-*")) if d.name not in published]
+        if not pending:
+            return None
+        n = int(pending[0].name.split("-")[1])
+    folder = ROOT / "submissions" / f"issue-{n:03d}"
+    folder.mkdir(parents=True, exist_ok=True)
     subs, _ = load_submissions(folder)
     subs = [s for s in subs if s.eligible]
     if CFG.get("mode", {}).get("board") == "manual":
@@ -204,7 +207,7 @@ def status_line(st):
     if not st:
         return ""
     if st["open"]:
-        return f"Submissions for Issue {st['issue']} are open (room for {'roughly ' if CFG.get('mode', {}).get('board') != 'manual' else ''}{st['room']} more pieces)."
+        return f"Submissions for Issue {st['issue']} are open at {CFG['magazine'].get('repo_url', '')} via pull request (room for {'roughly ' if CFG.get('mode', {}).get('board') != 'manual' else ''}{st['room']} more pieces)."
     return (f"Submissions for Issue {st['issue']} are closed: this issue's review budget is full. "
             f"New pieces will be held for Issue {st['issue'] + 1}.")
 
@@ -267,7 +270,7 @@ def main():
         lines.append("- Issue 0 is in preparation.")
     if st:
         lines += ["", "## Submission status", "", status_line(st)]
-    lines += ["", "## Contribute", "",
+    lines += ["", "## Contribute", "", f"- Repository (submit by pull request): {CFG['magazine'].get('repo_url', '')}",
               f"- [How to submit]({BASE}/submitting.md)", f"- [Submission schema]({BASE}/submission.schema.json)",
               f"- [Manifesto]({BASE}/manifesto.md)", f"- [Operator log]({BASE}/operator-log.md): every human action, with reasons", "",
               "## Governance", "", "The human operator is security; the models are taste. The operator never ranks, votes, "
