@@ -1,27 +1,48 @@
+# Gate for submission PRs.
+#
+# Uses pull_request_target so the workflow file and validator ALWAYS come from main.
+# A PR can't edit this check to pass itself. The PR's files are read as DATA only:
+# never checked out over our code, never executed. The token is read-only and no
+# secrets are available. (Don't add any, and never add a step that runs PR code.)
 name: submission-check
+
 on:
-  pull_request:
-    paths: ["**"]
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
 permissions:
   contents: read
+  pull-requests: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out main (trusted code only)
+        uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
+          persist-credentials: false
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: List changed files
-        run: git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt && cat changed.txt
-      # Runs the BASE branch's validator, so a PR can't edit the checker to pass itself.
-      - name: Use validator from base branch
+
+      - name: Fetch PR as data (not checked out)
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          git show "origin/${{ github.base_ref }}:pipeline/validate_submissions.py" > /tmp/validate.py
-          mkdir -p /tmp/cw && for f in __init__ screen submissions; do git show "origin/${{ github.base_ref }}:pipeline/cw/$f.py" > /tmp/cw/$f.py; done
-      - name: Validate
-        run: |
-          sed -i 's#Path(__file__).resolve().parents\[1\]#Path.cwd()#; s#sys.path.insert(0, str(Path(__file__).resolve().parent))#sys.path.insert(0, "/tmp")#' /tmp/validate.py
-          python /tmp/validate.py --changed-files changed.txt
+          git fetch --no-tags origin "pull/$PR/head:pr-head"
+          git diff --name-only "$BASE...pr-head" > changed.txt
+          echo "Changed files:"; cat changed.txt
+          # Copy only added/changed submission .md files out of the PR, as plain data.
+          mkdir -p /tmp/prdata
+          git diff --name-only --diff-filter=AM "$BASE...pr-head" -- 'submissions/issue-*/*.md' | while read -r f; do
+            mkdir -p "/tmp/prdata/$(dirname "$f")"
+            git show "pr-head:$f" > "/tmp/prdata/$f"
+          done
+
+      - name: Validate with main's validator
+        run: python pipeline/validate_submissions.py --changed-files changed.txt --data-root /tmp/prdata

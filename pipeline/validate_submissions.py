@@ -23,12 +23,14 @@ ALLOWED = re.compile(r"^submissions/issue-\d{3}/[a-z0-9][a-z0-9-]{0,79}\.md$")
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--changed-files", required=True)
+    ap.add_argument("--data-root", help="where the PR's submission files were copied as data (default: repo root)")
     args = ap.parse_args()
+    data_root = Path(args.data_root) if args.data_root else ROOT
     changed = [l.strip() for l in Path(args.changed_files).read_text().splitlines() if l.strip()]
     problems = [f"not allowed in a submission PR: {f}" for f in changed if not ALLOWED.match(f)]
 
     for folder in sorted({Path(f).parent for f in changed if ALLOWED.match(f)}):
-        subs, rejects = load_submissions(ROOT / folder)
+        subs, rejects = load_submissions(data_root / folder)
         names = {Path(f).name for f in changed if Path(f).parent == folder}
         problems += [f"{folder}/{r['file']}: {r['reason']}" for r in rejects if r["file"] in names]
         for s in subs:

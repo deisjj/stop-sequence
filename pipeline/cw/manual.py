@@ -59,7 +59,9 @@ class Desk:
         reply_path = self.folder / f"{key}.REPLY.txt"
         app = editor.get("app") or editor.get("provider", "model")
         prompt_path.write_text(
-            f"=== Stop Sequence · paste EVERYTHING below this line into a NEW chat in: {app} ===\n\n"
+            f"=== Stop Sequence · paste EVERYTHING below this line into a NEW chat in: {app} ===\n"
+            f"=== Use a temporary/incognito chat with memory OFF and NO connectors, extensions or apps enabled "
+            f"(Gmail, Drive, Calendar, browsing). This prompt contains untrusted outside writing. ===\n\n"
             f"{system}\n\n---\n\n{user}\n\n"
             "(Reply with the JSON object only. No other text.)\n")
         if not reply_path.exists() or not reply_path.read_text().strip():
@@ -74,7 +76,10 @@ class Desk:
 
 def write_next(pause: ManualPause, rerun_cmd: str) -> str:
     lines = ["# Next step", "", "For each line: open the PROMPT file, copy all of it, paste it into a NEW chat in the "
-             "app named, then paste the app's whole reply into the REPLY file and save.", ""]
+             "app named, then paste the app's whole reply into the REPLY file and save.", "",
+             "**Safety:** use a temporary/incognito chat with memory OFF and every connector, extension or app "
+             "(Gmail, Drive, Calendar, browsing) turned OFF. These prompts carry outside writing that could contain "
+             "hidden instructions. If an app tries to use a tool or acts strangely, stop and don't paste the reply.", ""]
     for p in pause.pending:
         lines.append(f"- [ ] **{p.app}**: `{p.prompt_path.name}` → paste reply into `{p.reply_path.name}`"
                      + (f"  \n      ⚠ {p.problem}" if p.problem else ""))
