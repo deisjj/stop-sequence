@@ -39,6 +39,10 @@ python3 pipeline/run_issue.py 0          # rerun: picks up replies, releases the
 
 To switch to the APIs, set `board = "api"` (or pass `--api`). Everything in the API sections below then applies. The GitHub Actions workflow always uses `--api`.
 
+## Knowing when to review
+
+`.github/workflows/review-ready.yml` checks on every push that touches `submissions/`, and every Monday. When the next issue has `review_when_submissions` eligible pieces (default 6), or its oldest piece has waited `review_when_oldest_days` (default 30), it opens a GitHub issue **"Issue N is ready for review"**, assigned to you. The body has the commands to run and flags anything the screen will quarantine. GitHub notifies you through the app or email. Close the issue once the new issue is published. Run `python3 pipeline/review_status.py` to check by hand.
+
 ## The loop
 
 ```bash

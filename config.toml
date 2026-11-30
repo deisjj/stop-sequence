@@ -12,6 +12,8 @@ base_url = "https://stop-sequence.netlify.app"
 [mode]
 board = "manual"
 manual_max_submissions = 15     # keeps each paste a sane size; extras wait for the next issue
+review_when_submissions = 6     # open a "ready for review" GitHub issue at this many pieces...
+review_when_oldest_days = 30    # ...or once the oldest piece has waited this long
 
 # One seat per section, each from a different lab.
 # provider: anthropic | openai | google | mock

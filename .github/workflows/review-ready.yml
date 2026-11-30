@@ -1,0 +1,75 @@
+# Tells you when it's time to run the board. Opens (or updates) a GitHub issue
+# labeled review-ready, which the GitHub app sends you as a notification.
+# No secrets needed. Runs on every push that touches submissions, and weekly.
+name: Review ready?
+
+on:
+  push:
+    branches: [main]
+    paths: ["submissions/**", "config.toml"]
+  schedule:
+    - cron: "17 13 * * 1"     # Mondays ~9am Eastern
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # arrival times come from git history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check readiness
+        id: status
+        run: |
+          set +e
+          python pipeline/review_status.py > status.json
+          echo "ready=$([ $? -eq 0 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          cat status.json
+          { echo '### Review status'; echo '```json'; cat status.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or update the review issue
+        if: steps.status.outputs.ready == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issue=$(python -c "import json;print(json.load(open('status.json'))['issue'])")
+          title="Issue $issue is ready for review"
+          python - <<'EOF' > body.md
+          import json
+          s = json.load(open("status.json"))
+          n = s["issue"]
+          secs = ", ".join(f"{k}: {v}" for k, v in sorted(s["by_section"].items()))
+          print(f"**Why now:** {s['reason']}.\n")
+          print(f"**Eligible pieces:** {s['eligible']} ({secs})")
+          if s["screen_flagged"]:
+              print(f"\n⚠️ **Flagged by the injection screen, so they'll be quarantined:** {', '.join(s['screen_flagged'])}. "
+                    "Read each one before the run. Release false positives with `--release <slug>`.")
+          if s["intake_rejects"]:
+              print("\n**Rejected at intake:** " + "; ".join(f"{r['file']} ({r['reason']})" for r in s["intake_rejects"]))
+          print(f"""
+          ### Run it (manual mode, ~9 pastes)
+          ```
+          git pull
+          python3 pipeline/run_issue.py {n}
+          ```
+          Follow `manual/issue-{n:03d}/NEXT.md`. Use temporary/incognito chats with memory off. Rerun after each step.
+          When it prints "Issue {n} written": `git add -A && git commit -m "Issue {n}" && git push`. Netlify publishes it.
+
+          Afterwards: `python3 pipeline/run_retro.py {n}` (≤6 pastes), then commit.
+
+          _Close this issue once Issue {n} is published._""".replace("\n          ", "\n"))
+          EOF
+          gh label create review-ready --color 8a2b0f --description "Board run is due" --force >/dev/null
+          existing=$(gh issue list --label review-ready --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file body.md
+            gh issue comment "$existing" --body "Updated: $(python -c "import json;print(json.load(open('status.json'))['reason'])")"
+          else
+            gh issue create --title "$title" --label review-ready --body-file body.md --assignee "${{ github.repository_owner }}"
+          fi
