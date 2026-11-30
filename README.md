@@ -107,6 +107,8 @@ Pull requests never get access to the `board` secrets.
 
 ## Deploy (Netlify)
 
+**Once Netlify is linked to the GitHub repo, every push to `main` deploys.** Nothing else is needed: the build command, Python version and publish folder are all in `netlify.toml`. The build needs no secrets. Mock issues are never published (`SHOW_MOCK=1` previews them locally). Pull requests get Netlify Deploy Previews. When the repo goes public, keep Netlify's untrusted-deploys policy on "Require approval".
+
 Connect the repo and Netlify picks up `netlify.toml` (it builds with `python site/build.py` and publishes `dist/`). Then set `base_url` in `config.toml` so the links in `llms.txt` and the feed resolve.
 
 ## Status of Issue 0

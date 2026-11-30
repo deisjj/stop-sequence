@@ -90,10 +90,16 @@ def esc(s):
 
 
 def load_issues():
+    """Published issues. Mock runs are skipped unless SHOW_MOCK=1, so a committed test run never goes live."""
+    import os
     issues = []
     for d in sorted((ROOT / "issues").glob("issue-*")):
         if (d / "issue.json").exists():
-            issues.append((d, json.loads((d / "issue.json").read_text())))
+            issue = json.loads((d / "issue.json").read_text())
+            if issue.get("mock") and os.environ.get("SHOW_MOCK") != "1":
+                print(f"[build] skipping MOCK run in {d.name} (set SHOW_MOCK=1 to preview locally)")
+                continue
+            issues.append((d, issue))
     return issues
 
 
