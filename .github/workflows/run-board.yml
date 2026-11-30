@@ -90,7 +90,7 @@ jobs:
           MOCK: ${{ inputs.mock }}
         run: |
           set +e
-          flags=()
+          flags=(--api)   # Actions is the API path; manual mode runs on your laptop
           [[ "$MOCK" == "true" ]] && flags+=(--mock)
           [[ -n "$CAP" ]] && flags+=(--cap "$CAP")
           for s in $RELEASE; do flags+=(--release "$s"); done
@@ -98,7 +98,7 @@ jobs:
             plan)                python pipeline/run_issue.py "$ISSUE" --plan "${flags[@]}" ;;
             run)                 python pipeline/run_issue.py "$ISSUE" "${flags[@]}" ;;
             run-defer-overflow)  python pipeline/run_issue.py "$ISSUE" --defer-overflow "${flags[@]}" ;;
-            retro)               rflags=(); [[ "$MOCK" == "true" ]] && rflags+=(--mock)
+            retro)               rflags=(--api); [[ "$MOCK" == "true" ]] && rflags+=(--mock)
                                  python pipeline/run_retro.py "$ISSUE" "${rflags[@]}" ;;
             approve-board-rules) [[ -n "$IDX" ]] || { echo "set approve_index"; exit 1; }
                                  python pipeline/run_retro.py "$ISSUE" --approve "$IDX" ;;

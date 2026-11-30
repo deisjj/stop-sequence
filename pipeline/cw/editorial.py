@@ -13,7 +13,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import providers, screen
+from . import manual, providers, screen
 from .submissions import SECTIONS, Submission
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,10 +114,39 @@ def dissent_prompt(section_title: str, piece: dict, board_reasons: list[str]) ->
     )
 
 
+def finish_prompt(to_review: list, to_dissent: list) -> str:
+    """One prompt per editor: reviews for its accepted pieces, plus dissents if it holds the Dissent seat."""
+    n = secrets.token_hex(6)
+    parts = ["TASK: finish\n",
+             "The board has decided. Do the writing below and return ONE JSON object:\n"
+             '{"reviews": {id: "review text"}, "dissents": {id: "case text"}}  (use {} for a part with nothing to do)\n']
+    if to_review:
+        parts.append("REVIEWS: these pieces were accepted for your section. For each, write the published review: "
+                     "80-150 words, specific, citing clauses, naming at least one real weakness. No superlatives.\n")
+        for piece, reasons in to_review:
+            parts.append(json.dumps({"piece": screen.wrap_untrusted(piece, n), "board_reasons": reasons},
+                                    indent=1, ensure_ascii=False))
+    if to_dissent:
+        parts.append("\nDISSENTS: you hold this issue's Dissent seat. Each piece below is the highest-ranked rejected "
+                     "piece in its section. Make the strongest honest case that it should have run (100-200 words), "
+                     "citing clauses. If you think the board was right, say so and say what it would need.\n")
+        for title, piece, reasons in to_dissent:
+            parts.append(json.dumps({"section": title, "piece": screen.wrap_untrusted(piece, n),
+                                     "board_reasons": reasons}, indent=1, ensure_ascii=False))
+    ids = {"review": [p["id"] for p, _ in to_review], "dissent": [p["id"] for _, p, _ in to_dissent]}
+    parts.append(f"\nIDS_JSON: {json.dumps(ids)}")
+    return "\n".join(parts)
+
+
 # ------------------------------------------------------------------ helpers
+
+DESK: "manual.Desk | None" = None   # set by run_issue / run_retro in manual mode
+
 
 def ask(editor: dict, system: str, user: str, pcfg: dict) -> dict:
     """Call an editor and parse JSON, with one repair retry."""
+    if editor["provider"] == "manual":
+        return DESK.ask(editor, system, user)
     reply = providers.call(editor["provider"], editor["model"], system, user,
                            pcfg.get("max_tokens", 4000), pcfg.get("temperature", 0.7))
     try:
@@ -128,6 +157,19 @@ def ask(editor: dict, system: str, user: str, pcfg: dict) -> dict:
                                user + "\n\nYour previous reply was not valid JSON. Reply with JSON only.",
                                pcfg.get("max_tokens", 4000), pcfg.get("temperature", 0.7))
         return providers.extract_json(reply)
+
+
+def gather(items, fn):
+    """Run fn on each item; in manual mode, release every waiting prompt in this step at once."""
+    pending, out = [], {}
+    for it in items:
+        try:
+            out[id(it)] = fn(it)
+        except manual.ManualPending as p:
+            pending.append(p)
+    if pending:
+        raise manual.ManualPause(pending, DESK.folder)
+    return out
 
 
 def sanitize_ranking(ranking: list, ids: list[str]) -> list[str]:
@@ -157,18 +199,28 @@ def is_hollow(why: str) -> bool:
 # ------------------------------------------------------------------ main loop
 
 def run_issue(issue_num: int, subs: list[Submission], cfg: dict, mock: bool = False,
-              seed: int | None = None) -> dict:
+              seed: int | None = None, manual_mode: bool = False) -> dict:
+    global DESK
     editors = [dict(e) for e in cfg["editors"]]
     if mock:
         for e in editors:
             e["provider"] = "mock"
+    elif manual_mode:
+        DESK = manual.Desk(manual.ROOT / "manual" / f"issue-{issue_num:03d}")
+        st = DESK.state()
+        if "seed" not in st:
+            st["seed"] = secrets.randbits(48)
+            DESK.save_state(st)
+        seed = st["seed"]
+        for e in editors:
+            e["provider"] = "manual"
     sections_cfg = cfg["sections"]
     pcfg = cfg.get("pipeline", {})
     rng = random.Random(seed if seed is not None else secrets.randbits(64))
     charters = load_charters()
 
     # ---- Security screen (before any editor sees anything)
-    screener = cfg.get("screener")
+    screener = None if manual_mode else cfg.get("screener")
     if screener and mock:
         screener = {**screener, "provider": "mock"}
     released = set(cfg.get("_released", []))
@@ -205,16 +257,21 @@ def run_issue(issue_num: int, subs: list[Submission], cfg: dict, mock: bool = Fa
               "round1": {}, "round2": {}, "sections": {}, "quarantine": quarantine, "echo_alerts": []}
 
     # ---- Round 1: blind, independent, separately shuffled
-    round1 = {}
+    blinds = {}
     for e in editors:
         blind = {}
         for sec, pieces in by_section.items():
             order = pieces[:]
             rng.shuffle(order)
             blind[sec] = [p.blind_view() for p in order]
+        blinds[e["seat"]] = blind
+
+    def _rank(e):
         log(f"round 1: {e['seat']} ({e['provider']}/{e['model']}) ranking {len(eligible)} pieces")
-        reply = ask(e, system_prompt(e, charters, sections_cfg), rank_prompt(blind), pcfg)
-        round1[e["seat"]] = reply.get("sections", {})
+        return ask(e, system_prompt(e, charters, sections_cfg), rank_prompt(blinds[e["seat"]]), pcfg)
+
+    r1 = gather(editors, _rank)
+    round1 = {e["seat"]: r1[id(e)].get("sections", {}) for e in editors}
     record["round1"] = {label[k]: v for k, v in round1.items()}
 
     # ---- Per section: aggregate, flag disagreements
@@ -246,10 +303,14 @@ def run_issue(issue_num: int, subs: list[Submission], cfg: dict, mock: bool = Fa
 
     # ---- Round 2: one revision each on flagged pieces
     if flagged_all:
-        for e in editors:
+        def _revise(e):
             own = {i: agg[f["section"]]["verdicts"][i][e["seat"]] for i, f in flagged_all.items()}
             log(f"round 2: {e['seat']} reconsidering {len(flagged_all)} flagged pieces")
-            reply = ask(e, system_prompt(e, charters, sections_cfg), revise_prompt(flagged_all, own), pcfg)
+            return ask(e, system_prompt(e, charters, sections_cfg), revise_prompt(flagged_all, own), pcfg)
+
+        r2 = gather(editors, _revise)
+        for e in editors:
+            reply = r2[id(e)]
             kept, discarded = {}, {}
             for i, rev in (reply.get("revisions") or {}).items():
                 if i not in flagged_all or rev.get("bar") not in ("clears", "below"):
@@ -267,63 +328,84 @@ def run_issue(issue_num: int, subs: list[Submission], cfg: dict, mock: bool = Fa
                                                       "bar": rev["bar"], "revised_because": rev["why"]}
             record["round2"][label[e["seat"]]] = {"kept": kept, "discarded_as_hollow": discarded}
 
-    # ---- Selection
+    # ---- Selection (no model calls)
     issue_seat_order = pcfg.get("dissent_rotation", list(SECTIONS))
     dissent_seat = issue_seat_order[issue_num % len(issue_seat_order)]
-    dissent_editor = next(e for e in editors if e["seat"] == dissent_seat)
-    published = {}
+    majority = len(editors) // 2 + 1
+    chosen = {}
     for sec, ids in ids_by_section.items():
         rankings, verdicts = agg[sec]["rankings"], agg[sec]["verdicts"]
         scores = borda(rankings, ids)
         own = rankings.get(sec, ids)  # section editor breaks ties
         order = sorted(ids, key=lambda i: (-scores[i], own.index(i)))
-        majority = len(editors) // 2 + 1
         clears = {i: sum(v.get("bar") == "clears" for v in verdicts[i].values()) for i in ids}
         slots = sections_cfg[sec]["slots"]
         accepted = [i for i in order if clears[i] >= majority][:slots]
         rejected = [i for i in order if i not in accepted]
-
         # Wildcard: section editor's pick, only if the board split on it and it wasn't accepted
         wildcard = None
         pick = (round1.get(sec, {}).get(sec) or {}).get("wildcard_pick")
         if pick in rejected and 0 < clears[pick] < len(editors):
             wildcard = pick
             rejected.remove(pick)
+        chosen[sec] = {"order": order, "scores": scores, "clears": clears, "slots": slots,
+                       "accepted": accepted, "rejected": rejected, "wildcard": wildcard}
 
-        section_editor = next(e for e in editors if e["seat"] == sec)
-        sys_p = system_prompt(section_editor, charters, sections_cfg)
+    def reasons_for(sec, i):
+        return [f"{label[s]}: {v.get('bar')} — {v.get('reason', '')}" for s, v in agg[sec]["verdicts"][i].items()]
 
-        def reasons_for(i):
-            return [f"{label[s]}: {v.get('bar')} — {v.get('reason', '')}" for s, v in verdicts[i].items()]
+    # ---- Finishing round: ONE call per editor (its section's reviews, plus dissents if it holds the seat)
+    reviews, dissents = {}, {}
+    jobs = []
+    for e in editors:
+        to_review = []
+        if e["seat"] in chosen:
+            c = chosen[e["seat"]]
+            to_review = [(e["seat"], i) for i in c["accepted"] + ([c["wildcard"]] if c["wildcard"] else [])]
+        to_dissent = []
+        if e["seat"] == dissent_seat:
+            to_dissent = [(sec, c["rejected"][0]) for sec, c in chosen.items() if c["rejected"]]
+        if not to_review and not to_dissent:
+            continue
+        jobs.append((e, to_review, to_dissent))
 
-        pieces = []
-        for i in accepted + ([wildcard] if wildcard else []):
-            log(f"review: {sec} {i}")
-            rev = ask(section_editor, sys_p, review_prompt(lookup[i].blind_view(), reasons_for(i)), pcfg)
-            pieces.append({"anon_id": i, "slug": lookup[i].slug, "meta": lookup[i].meta,
-                           "body": lookup[i].body, "review": rev.get("review", ""),
-                           "wildcard": i == wildcard, "borda": scores[i], "clears_votes": clears[i]})
+    def _finish(job):
+        e, to_review, to_dissent = job
+        log(f"finish: {e['seat']} writing {len(to_review)} review(s), {len(to_dissent)} dissent(s)")
+        return ask(e, system_prompt(e, charters, sections_cfg),
+                   finish_prompt([(lookup[i].blind_view(), reasons_for(s, i)) for s, i in to_review],
+                                 [(sections_cfg[s]["title"], lookup[i].blind_view(), reasons_for(s, i))
+                                  for s, i in to_dissent]), pcfg)
 
+    fin = gather(jobs, _finish)
+    for job in jobs:
+        e, to_review, to_dissent = job
+        reply = fin[id(job)]
+        for _, i in to_review:
+            reviews[i] = screen.clip((reply.get("reviews") or {}).get(i, ""), 2000)
+        for _, i in to_dissent:
+            dissents[i] = screen.clip((reply.get("dissents") or {}).get(i, ""), 2500)
+
+    published = {}
+    for sec, c in chosen.items():
+        verdicts = agg[sec]["verdicts"]
+        pieces = [{"anon_id": i, "slug": lookup[i].slug, "meta": lookup[i].meta, "body": lookup[i].body,
+                   "review": reviews.get(i, ""), "wildcard": i == c["wildcard"],
+                   "borda": c["scores"][i], "clears_votes": c["clears"][i]}
+                  for i in c["accepted"] + ([c["wildcard"]] if c["wildcard"] else [])]
         dissent = None
-        if rejected:
-            top = rejected[0]
-            log(f"dissent: {dissent_seat} argues for {sec} {top}")
-            d = ask(dissent_editor, system_prompt(dissent_editor, charters, sections_cfg),
-                    dissent_prompt(sections_cfg[sec]["title"], lookup[top].blind_view(), reasons_for(top)), pcfg)
+        if c["rejected"]:
+            top = c["rejected"][0]
             dissent = {"anon_id": top, "title": lookup[top].meta["title"], "by_seat": dissent_seat,
-                       "case": d.get("case", "")}
-
-        published[sec] = {
-            "title": sections_cfg[sec]["title"], "slots": slots,
-            "filled": len(accepted), "empty_slots": slots - len(accepted),
-            "pieces": pieces, "dissent": dissent,
-        }
+                       "case": dissents.get(top, "")}
+        published[sec] = {"title": sections_cfg[sec]["title"], "slots": c["slots"],
+                          "filled": len(c["accepted"]), "empty_slots": c["slots"] - len(c["accepted"]),
+                          "pieces": pieces, "dissent": dissent}
         record["sections"][sec] = {
-            "order": order, "borda": scores, "clears_votes": clears,
-            "accepted": accepted, "wildcard": wildcard, "rejected": rejected,
-            "final_verdicts": {i: {label[s]: v for s, v in verdicts[i].items()} for i in ids},
-            "new_principles": {label[s]: (round1[s].get(sec) or {}).get("new_principles", [])
-                               for s in round1},
+            "order": c["order"], "borda": c["scores"], "clears_votes": c["clears"],
+            "accepted": c["accepted"], "wildcard": c["wildcard"], "rejected": c["rejected"],
+            "final_verdicts": {i: {label[s]: v for s, v in verdicts[i].items()} for i in ids_by_section[sec]},
+            "new_principles": {label[s]: (round1[s].get(sec) or {}).get("new_principles", []) for s in round1},
         }
 
     record["finished"] = datetime.now(timezone.utc).isoformat()

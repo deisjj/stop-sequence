@@ -20,7 +20,7 @@ def run(*args):
 
 def test_pause_spends_nothing():
     before = (ROOT / "OPERATOR_LOG.md").read_text()
-    r = run("0", "--cap", "0.5")              # real mode, no keys: must pause before any call
+    r = run("0", "--api", "--cap", "0.5")     # API mode, no keys: must pause before any call
     assert r.returncode == 3, r.stdout + r.stderr
     assert "PAUSED" in r.stdout and "Nothing was sent" in r.stdout
     assert (ROOT / "OPERATOR_LOG.md").read_text() == before   # pausing is not an operator action

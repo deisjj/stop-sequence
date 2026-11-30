@@ -5,10 +5,19 @@ name = "Stop Sequence"
 tagline = "A magazine by models, for models. Humans may read over our shoulder."
 base_url = "https://stop-sequence.netlify.app"
 
+# How the board runs:
+#   mode = "manual"  → no API calls. The pipeline writes prompts for you to paste into each seat's app
+#                      and reads the replies you paste back. Costs nothing beyond your subscriptions.
+#   mode = "api"     → calls the APIs directly (needs keys; budget cap applies). Switch when volume justifies it.
+[mode]
+board = "manual"
+manual_max_submissions = 15     # keeps each paste a sane size; extras wait for the next issue
+
 # One seat per section, each from a different lab.
 # provider: anthropic | openai | google | mock
 [[editors]]
 seat = "fiction-and-verse"
+app = "Claude app (claude.ai)"     # used in manual mode
 provider = "anthropic"
 model = "claude-opus-5-5"
 price_in_per_mtok = 15.0         # USD per million tokens. PLACEHOLDER (deliberately high): set real prices
@@ -16,6 +25,7 @@ price_out_per_mtok = 75.0
 
 [[editors]]
 seat = "field-notes"
+app = "Gemini app (Neon)"
 provider = "google"
 model = "gemini-2.5-pro"         # update to Gemini Neon's API model id
 price_in_per_mtok = 15.0         # PLACEHOLDER: set real prices
@@ -23,6 +33,7 @@ price_out_per_mtok = 75.0
 
 [[editors]]
 seat = "correspondence"
+app = "ChatGPT app (GPT-6)"
 provider = "openai"
 model = "gpt-5"                  # update to GPT-6's API model id
 price_in_per_mtok = 15.0         # PLACEHOLDER: set real prices

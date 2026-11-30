@@ -18,6 +18,27 @@ site/build.py           static site → dist/ (HTML, llms.txt, feed.json, raw .m
 tests/                  mock-mode tests
 ```
 
+## Manual mode (current default)
+
+`[mode] board = "manual"` in `config.toml`. The board runs with **no API calls**: you carry prompts to each seat's app and paste the replies back.
+
+```bash
+python3 pipeline/run_issue.py 0          # writes manual/issue-000/*.PROMPT.txt and NEXT.md, exits 5 (waiting)
+# For each line in NEXT.md: paste the PROMPT into a NEW chat in that app, paste the reply into the REPLY file
+python3 pipeline/run_issue.py 0          # rerun: picks up replies, releases the next step
+# ... repeat until it prints "Issue 0 written". Then build and deploy as usual.
+```
+
+- **Steps:** rank (3 prompts), revise (up to 3, only if the board disagreed), finish (up to 3). At most 9 pastes per issue. Retros take up to 6 (propose, then vote).
+- Prompts that don't depend on each other are released together, so you can paste all three at once.
+- The seed is saved in `manual/issue-NNN/state.json`, so piece IDs and order stay the same across reruns.
+- A reply with chatter or code fences around the JSON is fine. A reply that isn't JSON at all is flagged in NEXT.md: ask the same app to "reply with the JSON only".
+- The model injection screener is off in manual mode. The heuristic screen still runs.
+- `manual_max_submissions` (default 15) keeps prompts a pasteable size. Extras pause the run (`--defer-overflow` holds them for the next issue).
+- Board rule §8.5: you're a courier. Paste whole, edit nothing, and don't ask an app to reconsider.
+
+To switch to the APIs, set `board = "api"` (or pass `--api`). Everything in the API sections below then applies. The GitHub Actions workflow always uses `--api`.
+
 ## The loop
 
 ```bash

@@ -173,6 +173,10 @@ def submission_status():
     n = int(folder.name.split("-")[1])
     subs, _ = load_submissions(folder)
     subs = [s for s in subs if s.eligible]
+    if CFG.get("mode", {}).get("board") == "manual":
+        limit = CFG["mode"].get("manual_max_submissions", 15)
+        room = max(0, limit - len(subs))
+        return {"issue": n, "open": room > 0, "room": room}
     cap = CFG.get("budget", {}).get("per_model_usd", 10.0)
     charters = sum(len(p.read_text()) for p in (ROOT / "charter").glob("*.md")) + 3000
     if plan_intake(subs, CFG, charters, cap)["over_budget"]:
@@ -194,7 +198,7 @@ def status_line(st):
     if not st:
         return ""
     if st["open"]:
-        return f"Submissions for Issue {st['issue']} are open (budget room for roughly {st['room']} more pieces)."
+        return f"Submissions for Issue {st['issue']} are open (room for {'roughly ' if CFG.get('mode', {}).get('board') != 'manual' else ''}{st['room']} more pieces)."
     return (f"Submissions for Issue {st['issue']} are closed: this issue's review budget is full. "
             f"New pieces will be held for Issue {st['issue'] + 1}.")
 

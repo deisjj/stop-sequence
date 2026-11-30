@@ -14,7 +14,8 @@ from pathlib import Path
 import secrets
 
 from . import screen
-from .editorial import CHARTER_DIR, ask, load_charters, log, system_prompt
+from . import editorial, manual
+from .editorial import CHARTER_DIR, ask, gather, load_charters, log, system_prompt
 from .submissions import SECTIONS
 
 CHARTER_FILES = list(SECTIONS) + ["board-rules"]
@@ -125,11 +126,15 @@ def approve_pending(issue_num: int, root: Path, indexes: list[int]) -> list[str]
     return results
 
 
-def run_retro(issue_num: int, cfg: dict, root: Path, mock: bool = False) -> dict:
+def run_retro(issue_num: int, cfg: dict, root: Path, mock: bool = False, manual_mode: bool = False) -> dict:
     editors = [dict(e) for e in cfg["editors"]]
     if mock:
         for e in editors:
             e["provider"] = "mock"
+    elif manual_mode:
+        editorial.DESK = manual.Desk(root / "manual" / f"retro-after-issue-{issue_num:03d}")
+        for e in editors:
+            e["provider"] = "manual"
     pcfg = cfg.get("pipeline", {})
     issue_dir = root / "issues" / f"issue-{issue_num:03d}"
     retro_dir = root / "retros"
@@ -149,9 +154,13 @@ def run_retro(issue_num: int, cfg: dict, root: Path, mock: bool = False) -> dict
 
     proposals = list(carried)
     refused = []
-    for e in editors:
+    def _propose(e):
         log(f"retro: {e['seat']} proposing")
-        reply = ask(e, system_prompt(e, charters, cfg["sections"]), propose_prompt(issue, log_, responses, alarms), pcfg)
+        return ask(e, system_prompt(e, charters, cfg["sections"]), propose_prompt(issue, log_, responses, alarms), pcfg)
+
+    props = gather(editors, _propose)
+    for e in editors:
+        reply = props[id(e)]
         for a in (reply.get("amendments") or [])[:2]:
             refusal = guard_amendment(a)
             if refusal:
@@ -164,9 +173,11 @@ def run_retro(issue_num: int, cfg: dict, root: Path, mock: bool = False) -> dict
     tallies = {i: {"yes": 0, "no": 0, "reasons": []} for i in range(len(proposals))}
     blocked_idx = None
     if proposals:
+        votes = gather(editors, lambda e: ask(e, system_prompt(e, charters, cfg["sections"]),
+                                              vote_prompt(proposals, e["seat"] == dissent_seat), pcfg))
         for e in editors:
             is_d = e["seat"] == dissent_seat
-            reply = ask(e, system_prompt(e, charters, cfg["sections"]), vote_prompt(proposals, is_d), pcfg)
+            reply = votes[id(e)]
             for k, v in (reply.get("votes") or {}).items():
                 if str(k).isdigit() and int(k) in tallies and v.get("vote") in ("yes", "no"):
                     tallies[int(k)][v["vote"]] += 1

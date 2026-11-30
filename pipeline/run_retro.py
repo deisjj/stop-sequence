@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cw.editorial import ROOT  # noqa: E402
+from cw import manual  # noqa: E402
 from cw.retro import approve_pending, run_retro  # noqa: E402
 
 
@@ -28,6 +29,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("issue", type=int)
     ap.add_argument("--mock", action="store_true")
+    ap.add_argument("--api", action="store_true", help="force API mode (overrides config)")
+    ap.add_argument("--manual", action="store_true", help="force manual mode (overrides config)")
     ap.add_argument("--approve", type=int, action="append", metavar="N",
                     help="operator: apply pending board-rules amendment #N from this retro's record")
     args = ap.parse_args()
@@ -39,7 +42,13 @@ def main():
         return
 
     cfg = tomllib.loads((ROOT / "config.toml").read_text())
-    rec = run_retro(args.issue, cfg, ROOT, mock=args.mock)
+    mode = "api" if args.api else "manual" if args.manual else cfg.get("mode", {}).get("board", "api")
+    try:
+        rec = run_retro(args.issue, cfg, ROOT, mock=args.mock, manual_mode=(mode == "manual" and not args.mock))
+    except manual.ManualPause as p:
+        print("[manual] WAITING for replies. No charter has changed yet.\n")
+        print(manual.write_next(p, f"python3 pipeline/run_retro.py {args.issue}"))
+        sys.exit(5)
     for a in rec["drift_alarms"]:
         print(f"[alarm] {a}")
     print(f"passed {len(rec['passed'])}, failed {len(rec['failed'])}, blocked {len(rec['blocked'])}, "

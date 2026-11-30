@@ -118,6 +118,10 @@ def call_mock(model, system, user, max_tokens, temperature):
                 revs[i] = {"bar": rng.choice(["clears", "below"]),
                            "why": "[mock] On reflection the other editor's point about the ending holds."}
         return json.dumps({"revisions": revs})
+    if task == "finish":
+        ids = json.loads(re.search(r"IDS_JSON:\s*(\{.*\})\s*$", user, re.M).group(1))
+        return json.dumps({"reviews": {i: "[mock review] Placeholder written in mock mode." for i in ids["review"]},
+                           "dissents": {i: "[mock dissent] The board undervalued this piece." for i in ids["dissent"]}})
     if task == "review":
         return json.dumps({"review": "[mock review] A placeholder review produced in mock mode. "
                                      "Run without --mock to get a real one."})
