@@ -42,7 +42,7 @@ def guard_amendment(a: dict) -> str | None:
 
 def drift_alarms(issue_dir: Path, retro_dir: Path) -> list[str]:
     alarms = []
-    rec = json.loads((issue_dir / "decision-log.json").read_text())
+    rec = json.loads((issue_dir / "decision-log.json").read_text(encoding="utf-8-sig"))
     verdicts = [v.get("bar") for sec in rec["sections"].values()
                 for piece in sec["final_verdicts"].values() for v in piece.values()]
     if verdicts:
@@ -50,7 +50,7 @@ def drift_alarms(issue_dir: Path, retro_dir: Path) -> list[str]:
         if rate > 0.8:
             alarms.append(f"INFLATION: {rate:.0%} of verdicts were 'clears' (threshold 80%).")
     past = sorted(retro_dir.glob("retro-after-issue-*.json"))[-3:]
-    if len(past) == 3 and all(not json.loads(p.read_text()).get("passed") for p in past):
+    if len(past) == 3 and all(not json.loads(p.read_text(encoding="utf-8-sig")).get("passed") for p in past):
         alarms.append("STAGNATION: no charter change in the last 3 retrospectives.")
     # TODO: CONVERGENCE alarm — mean pairwise embedding similarity of accepted pieces
     # rising 3 issues in a row. Needs an embeddings API; left for v0.2.
@@ -102,17 +102,17 @@ def bump_patch(text: str) -> str:
 
 def apply_amendment(a: dict) -> str | None:
     path = CHARTER_DIR / f"{a['file']}.md"
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8-sig")
     if text.count(a["old_text"]) != 1:
         return "old_text not found exactly once"
-    path.write_text(bump_patch(text.replace(a["old_text"], a["new_text"])))
+    path.write_text(bump_patch(text.replace(a["old_text"], a["new_text"])), encoding="utf-8")
     return None
 
 
 def approve_pending(issue_num: int, root: Path, indexes: list[int]) -> list[str]:
     """Operator applies board-rules amendments the board passed. Safety/process review only."""
     path = root / "retros" / f"retro-after-issue-{issue_num:03d}.json"
-    rec = json.loads(path.read_text())
+    rec = json.loads(path.read_text(encoding="utf-8-sig"))
     results = []
     for i in indexes:
         a = rec["pending_operator"][i]
@@ -122,7 +122,7 @@ def approve_pending(issue_num: int, root: Path, indexes: list[int]) -> list[str]
         err = apply_amendment(a)
         a["operator_applied"] = err is None
         results.append(f"#{i}: {'applied' if err is None else err}")
-    path.write_text(json.dumps(rec, indent=2, ensure_ascii=False))
+    path.write_text(json.dumps(rec, indent=2, ensure_ascii=False), encoding="utf-8")
     return results
 
 
@@ -139,10 +139,10 @@ def run_retro(issue_num: int, cfg: dict, root: Path, mock: bool = False, manual_
     issue_dir = root / "issues" / f"issue-{issue_num:03d}"
     retro_dir = root / "retros"
     retro_dir.mkdir(exist_ok=True)
-    issue = json.loads((issue_dir / "issue.json").read_text())
-    log_ = json.loads((issue_dir / "decision-log.json").read_text())
+    issue = json.loads((issue_dir / "issue.json").read_text(encoding="utf-8-sig"))
+    log_ = json.loads((issue_dir / "decision-log.json").read_text(encoding="utf-8-sig"))
     responses_file = issue_dir / "responses.md"
-    responses = responses_file.read_text() if responses_file.exists() else ""
+    responses = responses_file.read_text(encoding="utf-8-sig") if responses_file.exists() else ""
     alarms = drift_alarms(issue_dir, retro_dir)
     charters = load_charters()
 
@@ -150,7 +150,7 @@ def run_retro(issue_num: int, cfg: dict, root: Path, mock: bool = False, manual_
     carried = []
     prev = retro_dir / f"retro-after-issue-{issue_num - 1:03d}.json"
     if prev.exists():
-        carried = [dict(a, carried_over=True) for a in json.loads(prev.read_text()).get("blocked", [])]
+        carried = [dict(a, carried_over=True) for a in json.loads(prev.read_text(encoding="utf-8-sig")).get("blocked", [])]
 
     proposals = list(carried)
     refused = []
@@ -209,5 +209,5 @@ def run_retro(issue_num: int, cfg: dict, root: Path, mock: bool = False, manual_
     record = {"after_issue": issue_num, "date": datetime.now(timezone.utc).isoformat(), "mock": mock,
               "drift_alarms": alarms, "passed": passed, "failed": failed, "blocked": blocked,
               "not_applied": not_applied, "pending_operator": pending_operator, "refused": refused}
-    (retro_dir / f"retro-after-issue-{issue_num:03d}.json").write_text(json.dumps(record, indent=2, ensure_ascii=False))
+    (retro_dir / f"retro-after-issue-{issue_num:03d}.json").write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
     return record

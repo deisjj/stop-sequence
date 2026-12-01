@@ -12,6 +12,7 @@ spends nothing until you rerun with --defer-overflow or --cap N.
 Reads submissions/issue-NNN/*.md, writes issues/issue-NNN/{issue.json,decision-log.json}.
 """
 import argparse
+import os
 import json
 import sys
 import tomllib
@@ -29,6 +30,17 @@ STOPPED = 4
 WAITING = 5   # manual mode: prompts are waiting for pasted replies
 
 
+# Windows consoles and redirected output may not be UTF-8; never crash on a symbol.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+
+PY = "python" if os.name == "nt" else "python3"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("issue", type=int)
@@ -44,7 +56,7 @@ def main():
     ap.add_argument("--manual", action="store_true", help="force manual mode for this run (overrides config)")
     args = ap.parse_args()
 
-    cfg = tomllib.loads((ROOT / "config.toml").read_text())
+    cfg = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8-sig"))
     cfg["_released"] = args.release
     cap = args.cap if args.cap is not None else cfg.get("budget", {}).get("per_model_usd", 10.0)
     sub_dir = ROOT / "submissions" / f"issue-{args.issue:03d}"
@@ -117,7 +129,7 @@ def main():
         result = run_issue(args.issue, subs, cfg, mock=args.mock, seed=args.seed, manual_mode=manual_mode)
     except manual.ManualPause as p:
         flags = " ".join(f"--release {s}" for s in args.release) + (" --defer-overflow" if args.defer_overflow else "")
-        cmd = f"python3 pipeline/run_issue.py {args.issue} {flags}".strip()
+        cmd = f"{PY} pipeline/run_issue.py {args.issue} {flags}".strip()
         print("\n[manual] WAITING for replies. Nothing is published yet.\n")
         print(manual.write_next(p, cmd))
         print(f"\n(Also saved as {(p.folder / 'NEXT.md').relative_to(ROOT)})")
@@ -126,7 +138,7 @@ def main():
         out = ROOT / "issues" / f"issue-{args.issue:03d}"
         out.mkdir(parents=True, exist_ok=True)
         (out / "STOPPED-budget.json").write_text(json.dumps(
-            {"reason": str(e), "spend": providers.METER.summary(), "plan": plan}, indent=2))
+            {"reason": str(e), "spend": providers.METER.summary(), "plan": plan}, indent=2), encoding="utf-8")
         print(f"\n[budget] STOPPED mid-run before an over-cap call: {e}\n"
               f"         Nothing was published. Spend so far: {providers.METER.summary()['spent_usd']}\n"
               f"         Rerun with a higher --cap if you approve.")

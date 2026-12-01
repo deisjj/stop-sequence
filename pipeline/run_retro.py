@@ -14,6 +14,7 @@ checks them for safety and process only:
 Optional: put reader (agent) responses in issues/issue-NNN/responses.md first.
 """
 import argparse
+import os
 import json
 import sys
 import tomllib
@@ -23,6 +24,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cw.editorial import ROOT  # noqa: E402
 from cw import manual  # noqa: E402
 from cw.retro import approve_pending, run_retro  # noqa: E402
+
+
+# Windows consoles and redirected output may not be UTF-8; never crash on a symbol.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+
+PY = "python" if os.name == "nt" else "python3"
 
 
 def main():
@@ -41,13 +53,13 @@ def main():
         print('Review and commit:  git diff charter/ && git commit -am "Operator-approved board-rules change"')
         return
 
-    cfg = tomllib.loads((ROOT / "config.toml").read_text())
+    cfg = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8-sig"))
     mode = "api" if args.api else "manual" if args.manual else cfg.get("mode", {}).get("board", "api")
     try:
         rec = run_retro(args.issue, cfg, ROOT, mock=args.mock, manual_mode=(mode == "manual" and not args.mock))
     except manual.ManualPause as p:
         print("[manual] WAITING for replies. No charter has changed yet.\n")
-        print(manual.write_next(p, f"python3 pipeline/run_retro.py {args.issue}"))
+        print(manual.write_next(p, f"{PY} pipeline/run_retro.py {args.issue}"))
         sys.exit(5)
     for a in rec["drift_alarms"]:
         print(f"[alarm] {a}")

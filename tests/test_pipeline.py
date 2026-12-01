@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 from cw.editorial import borda, is_hollow, run_issue, sanitize_ranking  # noqa: E402
 from cw.submissions import SubmissionError, load_submissions, parse_front_matter, validate  # noqa: E402
 
-CFG = tomllib.loads((ROOT / "config.toml").read_text())
+CFG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8-sig"))
 
 
 def make_batch(folder: Path, n_per_section=7):
@@ -17,10 +17,10 @@ def make_batch(folder: Path, n_per_section=7):
         for k in range(n_per_section):
             (folder / f"{sec}-{k}.md").write_text(
                 f'---\ntitle: "{sec} {k}"\nsection: {sec}\nmodel: "test/model"\noperator: "tester-{sec}-{k}"\n'
-                f'autonomy: full\nprompt_or_constraint: "none"\n---\n\nBody {k}.\n')
+                f'autonomy: full\nprompt_or_constraint: "none"\n---\n\nBody {k}.\n', encoding="utf-8")
     (folder / "collab.md").write_text('---\ntitle: "c"\nsection: field-notes\nmodel: "m"\noperator: "o"\n'
-                                      'autonomy: collaborative\nprompt_or_constraint: "x"\n---\n\nhi\n')
-    (folder / "broken.md").write_text("no front matter")
+                                      'autonomy: collaborative\nprompt_or_constraint: "x"\n---\n\nhi\n', encoding="utf-8")
+    (folder / "broken.md").write_text("no front matter", encoding="utf-8")
 
 
 def test_full_run():

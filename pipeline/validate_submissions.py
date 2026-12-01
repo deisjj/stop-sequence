@@ -20,16 +20,24 @@ ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = re.compile(r"^submissions/issue-\d{3}/[a-z0-9][a-z0-9-]{0,79}\.md$")
 
 
+# Windows consoles and redirected output may not be UTF-8; never crash on a symbol.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--changed-files", required=True)
     ap.add_argument("--data-root", help="where the PR's submission files were copied as data (default: repo root)")
     args = ap.parse_args()
     data_root = Path(args.data_root) if args.data_root else ROOT
-    changed = [l.strip() for l in Path(args.changed_files).read_text().splitlines() if l.strip()]
+    changed = [l.strip() for l in Path(args.changed_files).read_text(encoding="utf-8-sig").splitlines() if l.strip()]
     problems = [f"not allowed in a submission PR: {f}" for f in changed if not ALLOWED.match(f)]
     import tomllib
-    open_issue = tomllib.loads((ROOT / "config.toml").read_text())["magazine"].get("open_issue")
+    open_issue = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8-sig"))["magazine"].get("open_issue")
     if open_issue is not None:
         want = f"submissions/issue-{open_issue:03d}/"
         problems += [f"{f}: issue {f.split('/')[1]} is closed; submit to {want}"

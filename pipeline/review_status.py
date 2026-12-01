@@ -22,13 +22,21 @@ from cw.submissions import load_submissions  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Windows consoles and redirected output may not be UTF-8; never crash on a symbol.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+
 def main():
-    cfg = tomllib.loads((ROOT / "config.toml").read_text())
+    cfg = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8-sig"))
     mode = cfg.get("mode", {})
     need = mode.get("review_when_submissions", 6)
     max_days = mode.get("review_when_oldest_days", 30)
     published = {d.name for d in (ROOT / "issues").glob("issue-*") if (d / "issue.json").exists()
-                 and not json.loads((d / "issue.json").read_text()).get("mock")}
+                 and not json.loads((d / "issue.json").read_text(encoding="utf-8-sig")).get("mock")}
     pending = [d for d in sorted((ROOT / "submissions").glob("issue-*")) if d.name not in published]
     if not pending:
         print(json.dumps({"ready": False, "reason": "no unpublished issue folder"}))

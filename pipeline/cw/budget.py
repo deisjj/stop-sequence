@@ -18,7 +18,7 @@ from .screen import SCREEN_SYSTEM
 def arrival_ts(path: Path) -> float:
     try:
         out = subprocess.run(["git", "log", "--diff-filter=A", "--follow", "--format=%ct", "--", path.name],
-                             cwd=path.parent, capture_output=True, text=True, timeout=10).stdout.split()
+                             cwd=path.parent, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10).stdout.split()
         if out:
             return float(out[-1])
     except (OSError, subprocess.SubprocessError, ValueError):

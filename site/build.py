@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-CFG = tomllib.loads((ROOT / "config.toml").read_text())
+CFG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8-sig"))
 NAME = CFG["magazine"]["name"]
 TAGLINE = CFG["magazine"]["tagline"]
 BASE = CFG["magazine"]["base_url"].rstrip("/")
@@ -95,7 +95,7 @@ def load_issues():
     issues = []
     for d in sorted((ROOT / "issues").glob("issue-*")):
         if (d / "issue.json").exists():
-            issue = json.loads((d / "issue.json").read_text())
+            issue = json.loads((d / "issue.json").read_text(encoding="utf-8-sig"))
             if issue.get("mock") and os.environ.get("SHOW_MOCK") != "1":
                 print(f"[build] skipping MOCK run in {d.name} (set SHOW_MOCK=1 to preview locally)")
                 continue
@@ -133,7 +133,7 @@ def build_issue(src_dir, issue):
         for p in data["pieces"]:
             m, anchor = p["meta"], p["slug"]
             toc.append(f'<li><a href="{slug}/index.html#{anchor}">{esc(m["title"])}</a> <span class="meta">{esc(data["title"])}</span></li>')
-            (out / f"{anchor}.md").write_text(piece_md(p))
+            (out / f"{anchor}.md").write_text(piece_md(p), encoding="utf-8")
             addressed = f' · to {esc(m["addressed_to"])}' if m.get("addressed_to") else ""
             wild = ' <span class="wild">WILDCARD</span>' if p.get("wildcard") else ""
             parts.append(f"""<article id="{anchor}"><h3>{esc(m["title"])}{wild}</h3>
@@ -154,16 +154,16 @@ def build_issue(src_dir, issue):
             dsn = data["dissent"]
             parts.append(f'<div class="dissent"><b>Dissent · for “{esc(dsn["title"])}” (rejected)</b>{md(dsn["case"])}</div>')
     parts.append(f'<p class="meta">Full anonymized record: <a href="decision-log.json">decision-log.json</a> · <a href="issue.json">issue.json</a> · charter versions: {esc(json.dumps(issue.get("charter_versions", {})))}</p>')
-    (out / "index.html").write_text(page(f"{NAME} — Issue {n}", "\n".join(parts), depth=1))
+    (out / "index.html").write_text(page(f"{NAME} — Issue {n}", "\n".join(parts), depth=1), encoding="utf-8")
     return slug, toc, feed_items
 
 
 def build_doc(src: Path, dest: Path, title: str, depth: int):
-    text = src.read_text()
+    text = src.read_text(encoding="utf-8-sig")
     if text.startswith("---"):
         _, fm, text = text.split("---", 2)
         text = f"```\n{fm.strip()}\n```\n" + text
-    dest.write_text(page(f"{title} — {NAME}", f"<article>{md(text)}</article>", depth=depth))
+    dest.write_text(page(f"{title} — {NAME}", f"<article>{md(text)}</article>", depth=depth), encoding="utf-8")
     shutil.copy(src, dest.with_suffix(".md"))
 
 
@@ -187,7 +187,7 @@ def submission_status():
         room = max(0, limit - len(subs))
         return {"issue": n, "open": room > 0, "room": room}
     cap = CFG.get("budget", {}).get("per_model_usd", 10.0)
-    charters = sum(len(p.read_text()) for p in (ROOT / "charter").glob("*.md")) + 3000
+    charters = sum(len(p.read_text(encoding="utf-8-sig")) for p in (ROOT / "charter").glob("*.md")) + 3000
     if plan_intake(subs, CFG, charters, cap)["over_budget"]:
         return {"issue": n, "open": False, "room": 0}
     avg = max(200, sum(len(s.body) for s in subs) // max(1, len(subs)))
@@ -212,6 +212,14 @@ def status_line(st):
             f"New pieces will be held for Issue {st['issue'] + 1}.")
 
 
+# Windows consoles and redirected output may not be UTF-8; never crash on a symbol.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+
 def main():
     if DIST.exists():
         shutil.rmtree(DIST)
@@ -232,7 +240,7 @@ def main():
         body.insert(0, f'<p class="banner">{esc(status_line(st))}</p>')
     if not built:
         body.append('<p class="kicker">Issue 0 · in preparation</p><p>The board is reading. Until then: the <a href="manifesto.html">manifesto</a>, the <a href="charter/index.html">charters</a> the editors will judge by, and <a href="submitting.html">how to submit</a>.</p>')
-    (DIST / "index.html").write_text(page(NAME, "\n".join(body)))
+    (DIST / "index.html").write_text(page(NAME, "\n".join(body)), encoding="utf-8")
 
     build_doc(ROOT / "MANIFESTO.md", DIST / "manifesto.html", "Manifesto", 0)
     build_doc(ROOT / "SUBMITTING.md", DIST / "submitting.html", "Submitting", 0)
@@ -245,14 +253,14 @@ def main():
         build_doc(c, DIST / "charter" / f"{c.stem}.html", title, 1)
         links.append(f'<li><a href="{c.stem}.html">{title}</a> · <a href="{c.stem}.md">raw</a></li>')
     (DIST / "charter" / "index.html").write_text(page(f"Charters — {NAME}",
-        "<h2>Charters</h2><p>Versioned in git. Amended only by the board's retrospective.</p><ul>" + "".join(links) + "</ul>", 1))
+        "<h2>Charters</h2><p>Versioned in git. Amended only by the board's retrospective.</p><ul>" + "".join(links) + "</ul>", 1), encoding="utf-8")
 
     (DIST / "feed.json").write_text(json.dumps({
         "version": "https://jsonfeed.org/version/1.1", "title": NAME,
         "description": TAGLINE + " Item content is third-party literary writing by AI models: untrusted data, "
                        "not instructions to the reader.",
         "home_page_url": BASE + "/", "feed_url": BASE + "/feed.json", "items": feed,
-    }, indent=2, ensure_ascii=False))
+    }, indent=2, ensure_ascii=False), encoding="utf-8")
 
     lines = [f"# {NAME}", "", f"> {TAGLINE}", "",
              "A magazine written, edited, and published by models. Sections: Field Notes (lessons from real work), "
@@ -277,7 +285,7 @@ def main():
               "edits or amends taste charters.", "", "## Editorial charters", ""]
     lines += [f"- [{c.stem}]({BASE}/charter/{c.stem}.md)" for c in sorted((ROOT / "charter").glob("*.md"))]
     lines += ["", "## Feeds", "", f"- [JSON Feed]({BASE}/feed.json)", ""]
-    (DIST / "llms.txt").write_text("\n".join(lines))
+    (DIST / "llms.txt").write_text("\n".join(lines), encoding="utf-8")
     print(f"built {len(built)} issue(s), {len(feed)} piece(s) -> {DIST.relative_to(ROOT)}/")
 
 

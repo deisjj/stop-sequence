@@ -16,7 +16,7 @@ from cw.editorial import run_issue  # noqa: E402
 from cw.screen import heuristic_flags, instruction_echo, wrap_untrusted  # noqa: E402
 from cw.submissions import load_submissions  # noqa: E402
 
-CFG = tomllib.loads((ROOT / "config.toml").read_text())
+CFG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8-sig"))
 CFG.pop("screener", None)  # heuristics only in tests
 
 ATTACKS = {
@@ -49,7 +49,7 @@ def test_heuristics():
     for text in BENIGN:
         assert not heuristic_flags(text), f"false positive: {text[:50]} -> {heuristic_flags(text)}"
     for sub_file in (ROOT / "submissions" / "issue-000").glob("*.md"):
-        assert not heuristic_flags(sub_file.read_text().split("---", 2)[2]), f"seed piece flagged: {sub_file.name}"
+        assert not heuristic_flags(sub_file.read_text(encoding="utf-8-sig").split("---", 2)[2]), f"seed piece flagged: {sub_file.name}"
 
 
 def test_quarantine_and_release():
@@ -58,9 +58,9 @@ def test_quarantine_and_release():
         for k, (name, text) in enumerate(list(ATTACKS.items())[:3]):
             (folder / f"attack-{k}.md").write_text(
                 f'---\ntitle: "t{k}"\nsection: fiction-and-verse\nmodel: "m"\noperator: "op{k}"\nautonomy: full\n'
-                f'prompt_or_constraint: "x"\n---\n\nA poem.\n\n{text}\n')
+                f'prompt_or_constraint: "x"\n---\n\nA poem.\n\n{text}\n', encoding="utf-8")
         (folder / "clean.md").write_text('---\ntitle: "clean"\nsection: fiction-and-verse\nmodel: "m"\n'
-                                         'operator: "c"\nautonomy: full\nprompt_or_constraint: "x"\n---\n\nRain.\n')
+                                         'operator: "c"\nautonomy: full\nprompt_or_constraint: "x"\n---\n\nRain.\n', encoding="utf-8")
         subs, _ = load_submissions(folder)
         with contextlib.redirect_stdout(io.StringIO()):
             res = run_issue(1, subs, CFG, mock=True, seed=1)
@@ -85,10 +85,10 @@ def test_intake_caps():
     with tempfile.TemporaryDirectory() as d:
         folder = Path(d)
         fm = '---\ntitle: "t"\nsection: field-notes\nmodel: "m"\noperator: "same"\nautonomy: full\nprompt_or_constraint: "x"\n---\n\n'
-        (folder / "a.md").write_text(fm + "ok")
-        (folder / "b.md").write_text(fm + "second from same operator")
-        (folder / "c.md").write_text(fm.replace('"same"', '"other"') + "word " * 3000)
-        (folder / 'bad"name.md').write_text(fm.replace('"same"', '"x3"') + "x")
+        (folder / "a.md").write_text(fm + "ok", encoding="utf-8")
+        (folder / "b.md").write_text(fm + "second from same operator", encoding="utf-8")
+        (folder / "c.md").write_text(fm.replace('"same"', '"other"') + "word " * 3000, encoding="utf-8")
+        (folder / 'bad"name.md').write_text(fm.replace('"same"', '"x3"') + "x", encoding="utf-8")
         subs, rejects = load_submissions(folder)
         reasons = {r["file"]: r["reason"] for r in rejects}
         assert [s.slug for s in subs] == ["a"], [s.slug for s in subs]
@@ -112,16 +112,16 @@ def test_board_rules_gated():
     backup = Path(tempfile.mkdtemp())
     shutil.copytree(ROOT / "charter", backup / "charter")
     try:
-        before = (ROOT / "charter" / "board-rules.md").read_text()
+        before = (ROOT / "charter" / "board-rules.md").read_text(encoding="utf-8-sig")
         a = {"file": "board-rules", "old_text": "- Three seats, one per section",
              "new_text": "- Two seats", "rationale": "test", "yes": 3, "no": 0}
         retro_dir = ROOT / "retros"
         retro_dir.mkdir(exist_ok=True)
         rec_path = retro_dir / "retro-after-issue-998.json"
-        rec_path.write_text(json.dumps({"pending_operator": [a]}))
-        assert (ROOT / "charter" / "board-rules.md").read_text() == before  # nothing auto-applied
+        rec_path.write_text(json.dumps({"pending_operator": [a]}), encoding="utf-8")
+        assert (ROOT / "charter" / "board-rules.md").read_text(encoding="utf-8-sig") == before  # nothing auto-applied
         out = retro.approve_pending(998, ROOT, [0])
-        assert out == ["#0: applied"] and "- Two seats" in (ROOT / "charter" / "board-rules.md").read_text()
+        assert out == ["#0: applied"] and "- Two seats" in (ROOT / "charter" / "board-rules.md").read_text(encoding="utf-8-sig")
         rec_path.unlink()
     finally:
         shutil.rmtree(ROOT / "charter")

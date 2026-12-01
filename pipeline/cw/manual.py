@@ -47,10 +47,10 @@ class Desk:
 
     def state(self) -> dict:
         p = self.folder / "state.json"
-        return json.loads(p.read_text()) if p.exists() else {}
+        return json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}
 
     def save_state(self, st: dict):
-        (self.folder / "state.json").write_text(json.dumps(st, indent=2))
+        (self.folder / "state.json").write_text(json.dumps(st, indent=2), encoding="utf-8")
 
     def ask(self, editor: dict, system: str, user: str) -> dict:
         task = (re.search(r"TASK:\s*(\w+)", user) or [None, "call"])[1]
@@ -63,12 +63,12 @@ class Desk:
             f"=== Use a temporary/incognito chat with memory OFF and NO connectors, extensions or apps enabled "
             f"(Gmail, Drive, Calendar, browsing). This prompt contains untrusted outside writing. ===\n\n"
             f"{system}\n\n---\n\n{user}\n\n"
-            "(Reply with the JSON object only. No other text.)\n")
-        if not reply_path.exists() or not reply_path.read_text().strip():
+            "(Reply with the JSON object only. No other text.)\n", encoding="utf-8")
+        if not reply_path.exists() or not reply_path.read_text(encoding="utf-8-sig").strip():
             reply_path.touch()
             raise ManualPending(key, prompt_path, reply_path, app)
         try:
-            return extract_json(reply_path.read_text())
+            return extract_json(reply_path.read_text(encoding="utf-8-sig"))
         except ProviderError:
             raise ManualPending(key, prompt_path, reply_path, app,
                                 problem="reply isn't valid JSON. Ask the app to 'reply with the JSON only' and paste again")
@@ -86,5 +86,5 @@ def write_next(pause: ManualPause, rerun_cmd: str) -> str:
     lines += ["", "Then run:", "", f"    {rerun_cmd}", "",
               "Paste replies whole and unedited. You're the courier; the models are the editors."]
     text = "\n".join(lines)
-    (pause.folder / "NEXT.md").write_text(text)
+    (pause.folder / "NEXT.md").write_text(text, encoding="utf-8")
     return text

@@ -10,20 +10,20 @@ from cw import providers  # noqa: E402
 from cw.budget import plan_intake  # noqa: E402
 from cw.submissions import Submission  # noqa: E402
 
-CFG = tomllib.loads((ROOT / "config.toml").read_text())
+CFG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8-sig"))
 
 
 def run(*args):
     return subprocess.run([sys.executable, str(ROOT / "pipeline" / "run_issue.py"), *args],
-                          capture_output=True, text=True, cwd=ROOT)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT)
 
 
 def test_pause_spends_nothing():
-    before = (ROOT / "OPERATOR_LOG.md").read_text()
+    before = (ROOT / "OPERATOR_LOG.md").read_text(encoding="utf-8-sig")
     r = run("0", "--api", "--cap", "0.5")     # API mode, no keys: must pause before any call
     assert r.returncode == 3, r.stdout + r.stderr
     assert "PAUSED" in r.stdout and "Nothing was sent" in r.stdout
-    assert (ROOT / "OPERATOR_LOG.md").read_text() == before   # pausing is not an operator action
+    assert (ROOT / "OPERATOR_LOG.md").read_text(encoding="utf-8-sig") == before   # pausing is not an operator action
 
 
 def test_plan_order_and_cutoff():
@@ -33,7 +33,7 @@ def test_plan_order_and_cutoff():
         p = ROOT / "tests" / f".tmp-{i}.md"
         subs.append(Submission(slug=f"s{i:02d}", meta={"section": secs[i % 3]}, body="word " * 1000, path=p))
     for i, s in enumerate(subs):
-        s.path.write_text("x")
+        s.path.write_text("x", encoding="utf-8")
     try:
         plan = plan_intake(subs, CFG, 20000, 10.0)
         assert plan["admitted"] and plan["over_budget"]

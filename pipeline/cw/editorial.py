@@ -27,8 +27,8 @@ def log(msg: str) -> None:
 # ------------------------------------------------------------------ prompts
 
 def load_charters() -> dict[str, str]:
-    charters = {sec: (CHARTER_DIR / f"{sec}.md").read_text() for sec in SECTIONS}
-    charters["board-rules"] = (CHARTER_DIR / "board-rules.md").read_text()
+    charters = {sec: (CHARTER_DIR / f"{sec}.md").read_text(encoding="utf-8-sig") for sec in SECTIONS}
+    charters["board-rules"] = (CHARTER_DIR / "board-rules.md").read_text(encoding="utf-8-sig")
     return charters
 
 
@@ -426,13 +426,13 @@ def write_issue(result: dict, out_root: Path, cfg: dict) -> Path:
         "sections": result["published"],
         "charter_versions": {p.stem: _version(p) for p in sorted(CHARTER_DIR.glob("*.md"))},
     }
-    (out / "issue.json").write_text(json.dumps(issue, indent=2, ensure_ascii=False))
-    (out / "decision-log.json").write_text(json.dumps(result["record"], indent=2, ensure_ascii=False))
+    (out / "issue.json").write_text(json.dumps(issue, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out / "decision-log.json").write_text(json.dumps(result["record"], indent=2, ensure_ascii=False), encoding="utf-8")
     return out
 
 
 def _version(path: Path) -> str:
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
         if "version:" in line:
             return line.split(":", 1)[1].strip()
     return "unknown"

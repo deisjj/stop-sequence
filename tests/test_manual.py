@@ -14,16 +14,16 @@ FOLDER = ROOT / "manual" / "issue-000"
 def courier():
     n = 0
     for reply in sorted(FOLDER.glob("*.REPLY.txt")):
-        if not reply.read_text().strip():
-            user = reply.with_name(reply.name.replace("REPLY", "PROMPT")).read_text().split("\n---\n", 1)[1]
-            reply.write_text("Here you go:\n```json\n" + call_mock("x", "", user, 0, 0) + "\n```")
+        if not reply.read_text(encoding="utf-8-sig").strip():
+            user = reply.with_name(reply.name.replace("REPLY", "PROMPT")).read_text(encoding="utf-8-sig").split("\n---\n", 1)[1]
+            reply.write_text("Here you go:\n```json\n" + call_mock("x", "", user, 0, 0) + "\n```", encoding="utf-8")
             n += 1
     return n
 
 
 def run():
     return subprocess.run([sys.executable, str(ROOT / "pipeline" / "run_issue.py"), "0", "--manual"],
-                          capture_output=True, text=True, cwd=ROOT)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT)
 
 
 def test_manual_round_trip():
@@ -44,7 +44,7 @@ def test_manual_round_trip():
         assert (ROOT / "issues" / "issue-000" / "issue.json").exists()
         # a broken reply is caught, not crashed on
         bad = next(FOLDER.glob("01-rank-*.REPLY.txt"))
-        bad.write_text("I think piece three is lovely.")
+        bad.write_text("I think piece three is lovely.", encoding="utf-8")
         r = run()
         assert r.returncode == 5 and "valid JSON" in r.stdout, r.stdout
     finally:
