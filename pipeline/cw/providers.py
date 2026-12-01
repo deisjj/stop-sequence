@@ -218,11 +218,88 @@ def call(provider: str, model: str, system: str, user: str, max_tokens=4000, tem
     return text
 
 
+def _escape_inner_quotes(s: str) -> str:
+    """Escape quotes inside strings that a model forgot to escape, e.g. "the "director" title".
+    A quote ends a string only if the next non-space character is one of : , } ]"""
+    out, in_str, i, n = [], False, 0, len(s)
+    while i < n:
+        c = s[i]
+        if not in_str:
+            out.append(c)
+            if c == '"':
+                in_str = True
+        elif c == "\\":
+            out.append(s[i:i + 2]); i += 1
+        elif c == '"':
+            j = i + 1
+            while j < n and s[j] in " \t\r\n":
+                j += 1
+            if j >= n or s[j] in ":,}]":
+                out.append(c); in_str = False
+            else:
+                out.append('\\"')
+        elif c in "\n\r\t":
+            out.append({"\n": "\\n", "\r": "\\r", "\t": "\\t"}[c])
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _strip_comments(s: str) -> str:
+    out, in_str, i = [], False, 0
+    while i < len(s):
+        c = s[i]
+        if in_str:
+            out.append(c)
+            if c == "\\":
+                out.append(s[i + 1:i + 2]); i += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True; out.append(c)
+        elif s.startswith("//", i):
+            while i < len(s) and s[i] != "\n":
+                i += 1
+            continue
+        elif s.startswith("/*", i):
+            end = s.find("*/", i + 2)
+            i = len(s) if end < 0 else end + 2
+            continue
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def extract_json(text: str) -> dict:
-    """Pull the first JSON object out of a model reply (tolerates code fences)."""
+    """Pull the first JSON object out of a model reply, forgiving common model slip-ups:
+    chatter or code fences around it, trailing commas, // comments, curly quotes used as
+    delimiters, unescaped quotes inside strings, raw newlines inside strings."""
+    text = text.lstrip("\ufeff")
     fenced = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.S)
-    candidate = fenced.group(1) if fenced else text[text.find("{"): text.rfind("}") + 1]
-    try:
-        return json.loads(candidate)
-    except json.JSONDecodeError as e:
-        raise ProviderError(f"could not parse JSON from model reply: {e}\n---\n{text[:800]}") from e
+    first, last = text.find("{"), text.rfind("}")
+    if first < 0:
+        raise ProviderError("no JSON object found in the reply (no '{' at all)")
+    base = fenced.group(1) if fenced else (text[first:last + 1] if last > first else text[first:])
+    attempts = [base]
+    no_comments = _strip_comments(base)
+    no_trailing = re.sub(r",\s*([}\]])", r"\1", no_comments)
+    attempts += [no_comments, no_trailing]
+    if '"' not in base:  # whole reply uses curly quotes as delimiters
+        attempts.append(re.sub(r",\s*([}\]])", r"\1", base.replace("\u201c", '"').replace("\u201d", '"')))
+    attempts.append(_escape_inner_quotes(no_trailing))
+    first_err = None
+    for cand in attempts:
+        try:
+            obj, _ = json.JSONDecoder().raw_decode(cand)
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError as e:
+            first_err = first_err or (e, cand)
+    e, cand = first_err
+    snippet = cand[max(0, e.pos - 60): e.pos + 60].replace("\n", " ")
+    hint = ""
+    if cand.count("{") > cand.count("}"):
+        hint = " The reply looks CUT OFF (more { than }). Ask the app to continue, or to resend the complete JSON."
+    raise ProviderError(f"{e.msg} at character {e.pos} of {len(cand)}, near: ...{snippet}...{hint}") from e

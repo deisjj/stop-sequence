@@ -69,9 +69,10 @@ class Desk:
             raise ManualPending(key, prompt_path, reply_path, app)
         try:
             return extract_json(reply_path.read_text(encoding="utf-8-sig"))
-        except ProviderError:
+        except ProviderError as e:
             raise ManualPending(key, prompt_path, reply_path, app,
-                                problem="reply isn't valid JSON. Ask the app to 'reply with the JSON only' and paste again")
+                                problem=f"reply isn't valid JSON: {e}. Ask the same chat to fix that spot "
+                                        "(or 'reply with the complete JSON only') and paste again")
 
 
 def write_next(pause: ManualPause, rerun_cmd: str) -> str:
