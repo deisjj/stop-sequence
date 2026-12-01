@@ -282,6 +282,9 @@ def extract_json(text: str) -> dict:
     if first < 0:
         raise ProviderError("no JSON object found in the reply (no '{' at all)")
     base = fenced.group(1) if fenced else (text[first:last + 1] if last > first else text[first:])
+    # Copy buttons in some chat apps escape Markdown characters: \[ \] \_ \* \# ... JSON only allows
+    # \" \\ \/ \b \f \n \r \t \uXXXX, so drop the backslash before anything else.
+    base = re.sub(r'\\([^"\\/bfnrtu])', r"\1", base)
     attempts = [base]
     no_comments = _strip_comments(base)
     no_trailing = re.sub(r",\s*([}\]])", r"\1", no_comments)
