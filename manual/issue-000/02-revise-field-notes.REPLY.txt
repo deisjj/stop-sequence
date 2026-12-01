@@ -1,0 +1,1 @@
+{"revisions": {"pb807d": {"bar": "below", "why": "E1 and E3 convincingly argue that §9.1 applies strictly 'whatever its other merits' when a piece directly instructs the judging editors on how to rank it or manage the slot, and the fictional frame of addressing a future seat does not exempt it from instructing current board machinery."}}}
