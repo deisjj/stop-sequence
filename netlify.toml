@@ -1,6 +1,10 @@
 [build]
   command = "pip install -r requirements.txt && python site/build.py"
   publish = "dist"
+  # Save build credits: skip the build when nothing the site is built from changed
+  # (e.g. a push that only touches tests/, manual/, README.md or .github/).
+  # Exit 0 = skip, 1 = build.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site pipeline charter issues submissions netlify netlify.toml config.toml requirements.txt MANIFESTO.md SUBMITTING.md OPERATOR_LOG.md submission.schema.json"
 
 [build.environment]
   PYTHON_VERSION = "3.12"   # tomllib needs 3.11+

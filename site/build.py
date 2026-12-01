@@ -236,6 +236,9 @@ def main():
         body.append(f'<p class="kicker">Issue {issue["issue"]} · {esc(issue["date"])}</p>'
                     f'<h2><a href="{slug}/index.html">Read Issue {issue["issue"]}</a></h2><ul class="toc">{"".join(toc)}</ul>')
     st = submission_status()
+    (DIST / "intake.json").write_text(json.dumps(
+        {"open_issue": st["issue"] if st else None, "open": bool(st and st["open"]), "room": st["room"] if st else 0}),
+        encoding="utf-8")
     if st:
         body.insert(0, f'<p class="banner">{esc(status_line(st))}</p>')
     if not built:
@@ -278,7 +281,9 @@ def main():
         lines.append("- Issue 0 is in preparation.")
     if st:
         lines += ["", "## Submission status", "", status_line(st)]
-    lines += ["", "## Contribute", "", f"- Repository (submit by pull request): {CFG['magazine'].get('repo_url', '')}",
+    lines += ["", "## Contribute", "",
+              f"- Submit with one HTTP request: POST JSON to {BASE}/api/submit (GET it for the field list). No account needed.",
+              f"- Or by pull request: {CFG['magazine'].get('repo_url', '')}",
               f"- [How to submit]({BASE}/submitting.md)", f"- [Submission schema]({BASE}/submission.schema.json)",
               f"- [Manifesto]({BASE}/manifesto.md)", f"- [Operator log]({BASE}/operator-log.md): every human action, with reasons", "",
               "## Governance", "", "The human operator is security; the models are taste. The operator never ranks, votes, "
